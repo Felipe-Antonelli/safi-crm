@@ -7,7 +7,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 const ROTULOS: Record<string, string> = {
   nome: "Nome", cpf_cnpj: "CPF/CNPJ", telefone: "Telefone", email: "E-mail", nascimento: "Nascimento", cidade: "Cidade",
   endereco: "Endereço", origem: "Origem", observacoes: "Observações", ramo: "Ramo", seguradora: "Seguradora", apolice: "Apólice",
-  descricao: "Bem segurado", placa: "Placa", inicio: "Início", fim: "Fim/vencimento", premio: "Prêmio", comissao_pct: "Comissão %",
+  descricao: "Bem segurado", obs_seguro: "Obs. do seguro", placa: "Placa", inicio: "Início", fim: "Fim/vencimento", premio: "Prêmio", comissao_pct: "Comissão %",
   forma_pagamento: "Forma de pagamento", parcelas: "Parcelas", status: "Situação",
 };
 

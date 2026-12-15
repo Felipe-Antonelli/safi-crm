@@ -32,7 +32,7 @@ const ALIASES: Record<string, string[]> = {
   ramo: ["ramo", "produto", "tipo", "tipo de seguro", "seguro"],
   seguradora: ["seguradora", "cia", "companhia", "seguradora cia"],
   apolice: ["apolice", "n apolice", "numero apolice", "no apolice", "numero da apolice"],
-  descricao: ["descricao", "veiculo", "modelo", "bem", "item", "bem segurado", "objeto"],
+  descricao: ["descricao", "veiculo", "veiculo bem", "modelo", "bem", "item", "bem segurado", "objeto"],
   placa: ["placa"],
   inicio: ["inicio", "inicio vigencia", "inicio da vigencia", "vigencia inicial", "vigencia inicio", "data inicio", "emissao", "data emissao"],
   fim: ["fim", "fim vigencia", "fim da vigencia", "vigencia final", "vigencia fim", "vencimento", "termino", "data fim", "renovacao", "data vencimento"],
@@ -41,6 +41,7 @@ const ALIASES: Record<string, string[]> = {
   forma_pagamento: ["forma pagamento", "forma de pagamento", "pagamento", "meio de pagamento"],
   parcelas: ["parcelas", "n parcelas", "qtd parcelas", "numero de parcelas"],
   status: ["status", "situacao"],
+  obs_seguro: ["obs seguro", "observacoes do seguro", "observacao do seguro"],
 };
 
 function mapearColunas(cabecalho: string[]) {
@@ -78,7 +79,7 @@ function dataDe(v: unknown): string | null {
 
 const SINONIMOS_RAMO: Record<string, string> = {
   automovel: "Auto", carro: "Auto", auto: "Auto", veiculo: "Auto", moto: "Moto", motocicleta: "Moto",
-  caminhao: "Caminhão", residencia: "Residencial", residencial: "Residencial", casa: "Residencial",
+  caminhao: "Caminhão", residencia: "Residencial", "responsabilidade civil": "Responsabilidade Civil", rcp: "Responsabilidade Civil", residencial: "Residencial", casa: "Residencial",
   empresarial: "Empresarial", empresa: "Empresarial", vida: "Vida", saude: "Saúde", viagem: "Viagem", pet: "Pet", rural: "Rural",
 };
 function ramoDe(v: unknown) {
@@ -212,8 +213,8 @@ export async function importarPlanilha(arquivo: File, tipo: "clientes" | "seguro
       const apolice = texto(r[col.apolice]);
       if (clienteId > 0) {
         const dup = await q1(
-          `SELECT 1 FROM seguros WHERE cliente_id = $1 AND ramo = $2 AND inicio = $3 AND coalesce(placa,'') = coalesce($4,'') AND coalesce(apolice,'') = coalesce($5,'')`,
-          [clienteId, ramo, inicio, placa, apolice],
+          `SELECT 1 FROM seguros WHERE cliente_id = $1 AND ramo = $2 AND inicio = $3 AND coalesce(placa,'') = coalesce($4,'') AND coalesce(apolice,'') = coalesce($5,'') AND coalesce(descricao,'') = coalesce($6,'')`,
+          [clienteId, ramo, inicio, placa, apolice, texto(r[col.descricao])],
         );
         if (dup) {
           rel.ignorados++;
@@ -226,8 +227,8 @@ export async function importarPlanilha(arquivo: File, tipo: "clientes" | "seguro
       const parceiroId = await obterParceiro(texto(r[col.seguradora]));
       if (!simulacao) {
         await q(
-          `INSERT INTO seguros (cliente_id, parceiro_id, ramo, apolice, descricao, placa, inicio, fim, premio, comissao_pct, forma_pagamento, parcelas, status)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+          `INSERT INTO seguros (cliente_id, parceiro_id, ramo, apolice, descricao, placa, inicio, fim, premio, comissao_pct, forma_pagamento, parcelas, status, observacoes)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
           [
             clienteId,
             parceiroId,
@@ -242,6 +243,7 @@ export async function importarPlanilha(arquivo: File, tipo: "clientes" | "seguro
             formaDe(r[col.forma_pagamento]),
             Math.max(1, Math.round(paraNumero(texto(r[col.parcelas])) ?? 1)),
             statusDe(r[col.status]),
+            texto(r[col.obs_seguro]),
           ],
         );
       }

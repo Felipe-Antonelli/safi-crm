@@ -1,6 +1,6 @@
 import { somarMeses } from "./format";
 
-export const RAMOS = ["Auto", "Moto", "Caminhão", "Residencial", "Empresarial", "Vida", "Saúde", "Viagem", "Pet", "Rural", "Outro"] as const;
+export const RAMOS = ["Auto", "Moto", "Caminhão", "Residencial", "Empresarial", "Vida", "Saúde", "Viagem", "Pet", "Rural", "Responsabilidade Civil", "Outro"] as const;
 export const TIPOS_CONSORCIO = ["Imóvel", "Veículo", "Serviços", "Outro"] as const;
 export const ORIGENS = ["Indicação", "Instagram", "Google", "Site", "WhatsApp", "Renovação", "Outro"] as const;
 
