@@ -1,0 +1,40 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { RefreshCw } from "lucide-react";
+import { q1 } from "@/lib/db";
+import { PageHeader } from "@/components/ui";
+import { SeguroForm, type SeguroDados } from "@/components/SeguroForm";
+import { listarClientesOpcoes, listarParceiros } from "@/lib/opcoes";
+import { excluirSeguro } from "../actions";
+
+export const metadata = { title: "Seguro" };
+
+export default async function EditarSeguro({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const s = await q1<SeguroDados & { cliente: string }>(
+    `SELECT s.id, s.cliente_id, c.nome AS cliente, s.parceiro_id, s.ramo, s.apolice, s.descricao, s.placa, s.inicio::text AS inicio, s.fim::text AS fim,
+            s.premio::text AS premio, s.comissao_pct::text AS comissao_pct, s.forma_pagamento, s.parcelas, s.status, s.observacoes
+       FROM seguros s JOIN clientes c ON c.id = s.cliente_id WHERE s.id = $1`,
+    [Number(id)],
+  );
+  if (!s) notFound();
+  const [clientes, parceiros] = await Promise.all([listarClientesOpcoes(), listarParceiros("seguradora")]);
+  return (
+    <div className="max-w-4xl">
+      <PageHeader titulo={`${s.ramo} · ${s.cliente}`} sub={<Link href={`/clientes/${s.cliente_id}`} className="underline">Ver ficha do cliente</Link>}>
+        {s.status === "ativo" && (
+          <Link href={`/seguros/novo?renovar=${s.id}`} className="btn-orange"><RefreshCw className="h-4 w-4" /> Renovar</Link>
+        )}
+      </PageHeader>
+      <SeguroForm s={s} clientes={clientes} parceiros={parceiros} />
+      <form action={excluirSeguro} className="mt-6">
+        <input type="hidden" name="id" value={s.id} />
+        <details className="card p-5">
+          <summary className="cursor-pointer text-sm font-semibold text-red-700">Excluir seguro</summary>
+          <p className="mt-3 text-sm text-safi-muted">Se o cliente cancelou, prefira mudar a situação para “Cancelado” — assim o histórico fica guardado.</p>
+          <button className="btn-danger mt-3">Excluir definitivamente</button>
+        </details>
+      </form>
+    </div>
+  );
+}

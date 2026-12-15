@@ -1,0 +1,41 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-safi-gray text-safi-navy antialiased; }
+  h1, h2, h3 { @apply font-display; }
+  :focus-visible { @apply outline-none ring-2 ring-safi-orange ring-offset-2; }
+}
+
+@layer components {
+  .card { @apply rounded-xl border border-safi-line bg-white; }
+  .card-head { @apply flex items-center justify-between gap-3 border-b border-safi-line px-5 py-4; }
+  .card-title { @apply flex items-center gap-2 font-display text-[15px] font-bold; }
+
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60; }
+  .btn-primary { @apply btn bg-safi-navy text-white hover:bg-safi-navyDeep; }
+  .btn-orange { @apply btn bg-safi-orange text-safi-navy hover:bg-safi-orangeHover; }
+  .btn-ghost { @apply btn border border-safi-line bg-white text-safi-navy hover:bg-safi-gray; }
+  .btn-danger { @apply btn border border-red-200 bg-white text-red-700 hover:bg-red-50; }
+  .btn-sm { @apply px-3 py-1.5 text-xs; }
+
+  .label { @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-safi-muted; }
+  .input { @apply w-full rounded-lg border border-safi-line bg-white px-3 py-2.5 text-sm text-safi-navy placeholder:text-slate-400 focus:border-safi-orange focus:outline-none focus:ring-2 focus:ring-safi-orange/20; }
+
+  .chip { @apply inline-flex items-center rounded-md border border-safi-line bg-safi-gray px-2 py-0.5 text-xs font-medium text-safi-navy; }
+  .chip-on { @apply border-safi-navy bg-safi-navy text-white; }
+
+  .th { @apply px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-safi-muted; }
+  .td { @apply px-4 py-3.5 align-top text-sm; }
+  .tr { @apply border-t border-safi-line transition-colors hover:bg-safi-gray/70; }
+
+  .kpi-label { @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-safi-muted; }
+  .kpi-value { @apply mt-2 break-words font-display text-[22px] font-bold leading-tight sm:text-[26px]; }
+}
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: #eef0f3; }
+::-webkit-scrollbar-thumb { background: #c4c9d2; border-radius: 999px; border: 2px solid #eef0f3; }
+::-webkit-scrollbar-thumb:hover { background: #F87012; }
