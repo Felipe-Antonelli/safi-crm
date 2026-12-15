@@ -167,7 +167,7 @@ declare global {
 }
 
 async function criarExecutor(): Promise<Executor> {
-  const url = process.env.DATABASE_URL;
+  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   if (url) {
     const postgres = (await import("postgres")).default;
     const sql = postgres(url, { max: 5, prepare: false, idle_timeout: 20 });

@@ -11,7 +11,7 @@ export type Sessao = { id: number; nome: string; email: string };
 function segredo() {
   const s = process.env.AUTH_SECRET;
   if (!s) {
-    if (process.env.NODE_ENV === "production" && process.env.DATABASE_URL) {
+    if (process.env.NODE_ENV === "production" && (process.env.DATABASE_URL || process.env.POSTGRES_URL)) {
       throw new Error("Defina AUTH_SECRET nas variáveis de ambiente.");
     }
     return new TextEncoder().encode("segredo-local-apenas-para-testes");
