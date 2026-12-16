@@ -26,7 +26,7 @@ export async function buscarAlertas(): Promise<Alerta[]> {
     q<{ id: number; nome: string; proximo_contato: string }>(
       `SELECT ct.id, COALESCE(c.nome, ct.contato_nome, 'Cotação') AS nome, ct.proximo_contato::text AS proximo_contato
          FROM cotacoes ct LEFT JOIN clientes c ON c.id = ct.cliente_id
-        WHERE ct.status IN ('nova','cotando','proposta') AND ct.proximo_contato <= $1
+        WHERE ct.status IN ('nova','proposta','followup') AND ct.proximo_contato <= $1
         ORDER BY ct.proximo_contato`,
       [hoje],
     ),

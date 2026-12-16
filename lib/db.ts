@@ -115,6 +115,9 @@ CREATE TABLE IF NOT EXISTS cotacoes (
   atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+ALTER TABLE cotacoes ADD COLUMN IF NOT EXISTS detalhes JSONB;
+UPDATE cotacoes SET status = 'nova' WHERE status = 'cotando';
+
 CREATE TABLE IF NOT EXISTS cotacao_historico (
   id SERIAL PRIMARY KEY,
   cotacao_id INTEGER NOT NULL REFERENCES cotacoes(id) ON DELETE CASCADE,

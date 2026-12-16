@@ -13,9 +13,9 @@ export const FORMAS_PAGAMENTO = {
 export type FormaPagamento = keyof typeof FORMAS_PAGAMENTO;
 
 export const STATUS_COTACAO = {
-  nova: "Nova",
-  cotando: "Cotando",
+  nova: "Nova cotação",
   proposta: "Proposta enviada",
+  followup: "Follow-up",
   fechada: "Fechada",
   perdida: "Perdida",
 } as const;

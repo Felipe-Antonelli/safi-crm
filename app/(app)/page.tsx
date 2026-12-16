@@ -17,7 +17,7 @@ export default async function Inicio() {
       `SELECT (SELECT count(*)::int FROM clientes) AS clientes,
               (SELECT count(*)::int FROM seguros WHERE status = 'ativo' AND fim >= $1) AS seguros,
               (SELECT count(*)::int FROM consorcios WHERE status = 'ativo') AS consorcios,
-              (SELECT count(*)::int FROM cotacoes WHERE status IN ('nova','cotando','proposta')) AS cotacoes`,
+              (SELECT count(*)::int FROM cotacoes WHERE status IN ('nova','proposta','followup')) AS cotacoes`,
       [hoje],
     ),
     resumoMensal(somarMeses(mesAtual, -5), mesAtual),

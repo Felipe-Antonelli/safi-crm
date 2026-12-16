@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarClock, FileText, Link2, Plus, X } from "lucide-react";
+import { CalendarClock, FileText, Link2, Plus, Sparkles, X } from "lucide-react";
 import clsx from "clsx";
 import { q, q1 } from "@/lib/db";
 import { data, dinheiro, diaMes, hojeISO, linkWhats } from "@/lib/format";
@@ -9,7 +9,8 @@ import { Campo, Filtro, PageHeader, Vazio } from "@/components/ui";
 import { FormAcao } from "@/components/FormAcao";
 import { SubmitButton } from "@/components/SubmitButton";
 import { WhatsIcon } from "@/components/WhatsIcon";
-import { atualizarCotacao, criarCotacao, excluirCotacao, mudarStatus, registrarFollowup } from "./actions";
+import { atualizarCotacao, criarCotacao, excluirCotacao, importarProposta, mudarStatus, registrarFollowup } from "./actions";
+import type { DetalhesProposta } from "@/lib/proposta";
 
 export const metadata = { title: "Cotações" };
 
@@ -30,15 +31,16 @@ type Card = {
   motivo_perda: string | null;
   criado_em: string;
   atualizado_em: string;
+  detalhes: DetalhesProposta | null;
 };
 
 const SELECT = `
   SELECT ct.id, ct.cliente_id, COALESCE(c.nome, ct.contato_nome, 'Sem nome') AS nome, COALESCE(c.telefone, ct.contato_telefone) AS telefone,
          ct.produto, ct.ramo, ct.descricao, ct.seguradora, ct.valor::text AS valor, ct.link, ct.arquivo_id, ct.status,
-         ct.proximo_contato::text AS proximo_contato, ct.motivo_perda, ct.criado_em::date::text AS criado_em, ct.atualizado_em::date::text AS atualizado_em
+         ct.proximo_contato::text AS proximo_contato, ct.motivo_perda, ct.criado_em::date::text AS criado_em, ct.atualizado_em::date::text AS atualizado_em, ct.detalhes
     FROM cotacoes ct LEFT JOIN clientes c ON c.id = ct.cliente_id`;
 
-const ABERTAS: StatusCotacao[] = ["nova", "cotando", "proposta"];
+const ABERTAS: StatusCotacao[] = ["nova", "proposta", "followup"];
 
 export default async function Cotacoes({
   searchParams,
@@ -50,7 +52,7 @@ export default async function Cotacoes({
   const hoje = hojeISO();
 
   const cards = await q<Card>(
-    `${SELECT} WHERE ct.status ${encerradas ? "IN ('fechada','perdida')" : "IN ('nova','cotando','proposta')"}
+    `${SELECT} WHERE ct.status ${encerradas ? "IN ('fechada','perdida')" : "IN ('nova','proposta','followup')"}
      ORDER BY ${encerradas ? "ct.atualizado_em DESC" : "ct.proximo_contato ASC NULLS LAST, ct.criado_em DESC"} LIMIT 300`,
   );
   const aberta = sp.abrir ? await q1<Card>(`${SELECT} WHERE ct.id = $1`, [Number(sp.abrir)]) : null;
@@ -210,6 +212,21 @@ function CamposProduto({ c }: { c?: Partial<Card> }) {
 function NovaCotacao({ clientes, clienteId }: { clientes: { id: number; nome: string }[]; clienteId?: number }) {
   return (
     <Painel titulo="Nova cotação" voltar="/cotacoes">
+      <FormAcao acao={importarProposta} className="mb-6 rounded-xl border border-safi-orange/40 bg-orange-50/60 p-4">
+        <p className="flex items-center gap-2 font-display text-sm font-bold"><Sparkles className="h-4 w-4 text-safi-orange" /> Colar proposta do Aggilizador</p>
+        <p className="mt-1 text-xs text-safi-muted">
+          Cole a mensagem que vai para o cliente (ou só o link do PDF). O CRM lê o PDF e cria a cotação com cliente, veículo, vigência e todos os preços.
+        </p>
+        <textarea
+          name="mensagem"
+          required
+          rows={4}
+          className="input mt-3"
+          placeholder="Olá, Fulano. Conforme solicitado, segue cotação referente ao item... https://report-files.aggilizador.com.br/files/..."
+        />
+        <div className="mt-3"><SubmitButton>Ler proposta e criar cotação</SubmitButton></div>
+      </FormAcao>
+      <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-safi-muted">Ou preencha à mão</p>
       <FormAcao acao={criarCotacao}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Campo rotulo="Cliente já cadastrado" className="sm:col-span-2">
@@ -282,6 +299,8 @@ function Detalhe({ c, historico, hoje, voltar }: { c: Card; historico: { id: num
         <p className="mt-2 text-xs text-safi-muted">Dica: o WhatsApp não anexa o PDF sozinho. Abra o PDF, salve e anexe na conversa — ou cole o link da proposta aqui.</p>
       )}
 
+      {c.detalhes && <ResumoProposta d={c.detalhes} />}
+
       {aberta && (
         <div className="mt-5 rounded-xl border border-safi-line p-4">
           <p className="label">Mover para</p>
@@ -306,7 +325,7 @@ function Detalhe({ c, historico, hoje, voltar }: { c: Card; historico: { id: num
       {!aberta && (
         <form action={mudarStatus} className="mt-4">
           <input type="hidden" name="id" value={c.id} />
-          <input type="hidden" name="status" value="cotando" />
+          <input type="hidden" name="status" value="followup" />
           <button className="btn-ghost btn-sm">Reabrir cotação</button>
         </form>
       )}
@@ -357,5 +376,57 @@ function Detalhe({ c, historico, hoje, voltar }: { c: Card; historico: { id: num
         <button className="text-xs font-semibold text-red-700 hover:underline">Excluir cotação</button>
       </form>
     </Painel>
+  );
+}
+
+function ResumoProposta({ d }: { d: DetalhesProposta }) {
+  const info = [
+    d.veiculo && ["Veículo", d.veiculo],
+    d.valorReferencia && ["Valor de referência", dinheiro(d.valorReferencia)],
+    d.vigenciaInicio && ["Vigência", `${data(d.vigenciaInicio)} a ${d.vigenciaFim ? data(d.vigenciaFim) : "—"}`],
+    d.tipo && ["Tipo", d.tipo],
+    d.seguradoraAnterior && ["Seguradora anterior", d.seguradoraAnterior],
+    d.bonus && ["Bônus", d.bonus],
+    d.elaboradoEm && ["Cotado em", data(d.elaboradoEm)],
+  ].filter(Boolean) as [string, string][];
+  return (
+    <div className="mt-5 rounded-xl border border-safi-line">
+      <p className="border-b border-safi-line px-4 py-3 font-display text-sm font-bold">Proposta do Aggilizador</p>
+      <dl className="grid gap-x-4 gap-y-2 px-4 py-3 text-sm sm:grid-cols-2">
+        {info.map(([k, v]) => (
+          <div key={k} className="min-w-0">
+            <dt className="text-[11px] font-semibold uppercase tracking-wider text-safi-muted">{k}</dt>
+            <dd className="break-words">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {d.opcoes.length > 0 && (
+        <div className="overflow-x-auto border-t border-safi-line">
+          <table className="w-full text-sm">
+            <thead>
+              <tr>
+                <th className="th">#</th>
+                <th className="th text-right">Preço</th>
+                <th className="th">Pagamento</th>
+                <th className="th text-right">Franquia</th>
+              </tr>
+            </thead>
+            <tbody>
+              {d.opcoes.map((o, i) => (
+                <tr key={`${o.numero}-${i}`} className={clsx("tr", i === 0 && "bg-emerald-50/70")}>
+                  <td className="td text-safi-muted">{i + 1}</td>
+                  <td className="td whitespace-nowrap text-right font-semibold">{dinheiro(o.preco)}</td>
+                  <td className="td text-xs text-safi-muted">{o.pagamento ?? "—"}</td>
+                  <td className="td whitespace-nowrap text-right">{o.franquia != null ? dinheiro(o.franquia) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="px-4 py-2 text-[11px] text-safi-muted">
+            Os nomes das seguradoras ficam nos logos do PDF — confira em “Ver PDF”. Ao fechar, informe a seguradora escolhida.
+          </p>
+        </div>
+      )}
+    </div>
   );
 }

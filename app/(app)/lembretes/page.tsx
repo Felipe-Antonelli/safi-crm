@@ -27,7 +27,7 @@ export default async function Lembretes() {
     q<{ id: number; nome: string; ramo: string | null; proximo_contato: string }>(
       `SELECT ct.id, COALESCE(c.nome, ct.contato_nome, 'Cotação') AS nome, ct.ramo, ct.proximo_contato::text AS proximo_contato
          FROM cotacoes ct LEFT JOIN clientes c ON c.id = ct.cliente_id
-        WHERE ct.status IN ('nova','cotando','proposta') AND ct.proximo_contato <= $1 ORDER BY ct.proximo_contato`,
+        WHERE ct.status IN ('nova','proposta','followup') AND ct.proximo_contato <= $1 ORDER BY ct.proximo_contato`,
       [somarDias(hoje, 7)],
     ),
     q<{ id: number; titulo: string; data: string; tipo: string; cliente_id: number | null; cliente: string | null }>(

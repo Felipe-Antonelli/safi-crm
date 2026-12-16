@@ -99,7 +99,7 @@ export async function funilCotacoes(desde: string) {
             count(*)::int AS total,
             count(*) FILTER (WHERE ct.status = 'fechada')::int AS fechadas,
             count(*) FILTER (WHERE ct.status = 'perdida')::int AS perdidas,
-            count(*) FILTER (WHERE ct.status IN ('nova','cotando','proposta'))::int AS abertas
+            count(*) FILTER (WHERE ct.status IN ('nova','proposta','followup'))::int AS abertas
        FROM cotacoes ct LEFT JOIN clientes c ON c.id = ct.cliente_id
       WHERE ct.criado_em >= $1
       GROUP BY 1 ORDER BY count(*) DESC`,
