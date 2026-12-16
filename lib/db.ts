@@ -116,6 +116,9 @@ CREATE TABLE IF NOT EXISTS cotacoes (
 );
 
 ALTER TABLE cotacoes ADD COLUMN IF NOT EXISTS detalhes JSONB;
+ALTER TABLE seguros ADD COLUMN IF NOT EXISTS dados JSONB;
+ALTER TABLE parceiros ADD COLUMN IF NOT EXISTS ramos TEXT[];
+CREATE TABLE IF NOT EXISTS migracoes (nome TEXT PRIMARY KEY, feita_em TIMESTAMPTZ NOT NULL DEFAULT now());
 UPDATE cotacoes SET status = 'nova' WHERE status = 'cotando';
 UPDATE cotacoes SET detalhes = (detalhes #>> '{}')::jsonb WHERE jsonb_typeof(detalhes) = 'string';
 
@@ -200,6 +203,16 @@ async function iniciar(): Promise<Executor> {
   if (total === 0) {
     for (const [nome, tipo] of PARCEIROS_INICIAIS) {
       await ex.query("INSERT INTO parceiros (nome, tipo) VALUES ($1, $2) ON CONFLICT DO NOTHING", [nome, tipo]);
+    }
+  }
+  // operadoras de saúde com que a SAFI trabalha (roda uma vez só; se apagar, não volta)
+  const feita = await ex.query("INSERT INTO migracoes (nome) VALUES ('saude-2026-12') ON CONFLICT DO NOTHING RETURNING nome");
+  if (feita.length) {
+    for (const nome of ["Unimed", "Hapvida"]) {
+      await ex.query(
+        "INSERT INTO parceiros (nome, tipo, ramos) VALUES ($1, 'seguradora', ARRAY['Saúde']) ON CONFLICT (nome) DO UPDATE SET ramos = ARRAY['Saúde']",
+        [nome],
+      );
     }
   }
   return ex;

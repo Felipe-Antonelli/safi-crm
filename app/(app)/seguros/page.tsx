@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { q } from "@/lib/db";
 import { data, dinheiro, diasEntre, hojeISO, numero, somarDias } from "@/lib/format";
-import { RAMOS, situacaoSeguro } from "@/lib/regras";
+import { RAMOS, resumoExtras, situacaoSeguro } from "@/lib/regras";
 import { BadgeSituacao, Filtro, PageHeader, Vazio } from "@/components/ui";
 
 export const metadata = { title: "Seguros" };
@@ -35,10 +35,10 @@ export default async function Seguros({ searchParams }: { searchParams: Promise<
 
   const seguros = await q<{
     id: number; cliente_id: number; cliente: string; ramo: string; descricao: string | null; placa: string | null; parceiro: string | null;
-    fim: string; premio: string; comissao_pct: string; status: string;
+    fim: string; premio: string; comissao_pct: string; status: string; dados: Record<string, string> | null;
   }>(
     `SELECT s.id, s.cliente_id, c.nome AS cliente, s.ramo, s.descricao, s.placa, pa.nome AS parceiro, s.fim::text AS fim,
-            s.premio::text AS premio, s.comissao_pct::text AS comissao_pct, s.status
+            s.premio::text AS premio, s.comissao_pct::text AS comissao_pct, s.status, s.dados
        FROM seguros s JOIN clientes c ON c.id = s.cliente_id LEFT JOIN parceiros pa ON pa.id = s.parceiro_id
        ${where}
       ORDER BY ${visao === "todos" ? "s.fim DESC" : "s.fim ASC"} LIMIT 1000`,
@@ -110,7 +110,7 @@ export default async function Seguros({ searchParams }: { searchParams: Promise<
                     <td className="td">
                       <Link href={`/seguros/${s.id}`} className="hover:text-safi-orangeDark">
                         {s.ramo}
-                        <span className="block text-xs uppercase text-safi-muted">{[s.descricao, s.placa].filter(Boolean).join(" · ")}</span>
+                        <span className="block text-xs uppercase text-safi-muted">{[s.descricao, s.placa, ...resumoExtras(s.ramo, s.dados).slice(0, 2)].filter(Boolean).join(" · ")}</span>
                       </Link>
                     </td>
                     <td className="td">{s.parceiro ?? "—"}</td>

@@ -19,7 +19,7 @@ export default async function NovoSeguro({
   if (sp.renovar) {
     const ant = await q1<SeguroDados & { fim: string }>(
       `SELECT cliente_id, parceiro_id, ramo, descricao, placa, fim::text AS fim, premio::text AS premio,
-              comissao_pct::text AS comissao_pct, forma_pagamento, parcelas FROM seguros WHERE id = $1`,
+              comissao_pct::text AS comissao_pct, forma_pagamento, parcelas, dados FROM seguros WHERE id = $1`,
       [Number(sp.renovar)],
     );
     if (ant) {

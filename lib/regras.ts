@@ -59,3 +59,118 @@ export function situacaoSeguro(status: string, fim: string, hoje: string): Situa
   if (fim <= limite.toISOString().slice(0, 10)) return "vencendo";
   return "ativo";
 }
+
+/** Campo extra do seguro, específico de cada ramo (fica em seguros.dados). */
+export type CampoExtra = { chave: string; rotulo: string; placeholder?: string; opcoes?: string[]; numero?: boolean; largo?: boolean };
+export type ConfigRamo = {
+  bem: { rotulo: string; placeholder: string };
+  placa?: boolean;
+  inicio?: string;
+  fim?: string;
+  extras: CampoExtra[];
+};
+
+const VEICULO = (tipo: string, ex: string): ConfigRamo => ({
+  bem: { rotulo: `${tipo} (marca, modelo, ano)`, placeholder: ex },
+  placa: true,
+  extras: [
+    { chave: "condutor", rotulo: "Condutor principal", placeholder: "Se não for o próprio cliente" },
+    { chave: "cep_pernoite", rotulo: "CEP de pernoite" },
+    { chave: "uso", rotulo: "Uso", opcoes: ["Particular", "Aplicativo / táxi", "Comercial"] },
+  ],
+});
+
+export const CONFIG_RAMO: Record<string, ConfigRamo> = {
+  Auto: VEICULO("Veículo", "Ex.: Fiat Toro Ranch 2024"),
+  Moto: VEICULO("Moto", "Ex.: Honda CG 160 2023"),
+  "Caminhão": {
+    bem: { rotulo: "Caminhão (marca, modelo, ano)", placeholder: "Ex.: Mercedes Atego 2425 2020" },
+    placa: true,
+    extras: [
+      { chave: "implemento", rotulo: "Implemento / carroceria", placeholder: "Baú, graneleiro, sider..." },
+      { chave: "carga", rotulo: "Tipo de carga", placeholder: "Ex.: alimentos, mudanças" },
+      { chave: "condutor", rotulo: "Condutor principal" },
+    ],
+  },
+  Residencial: {
+    bem: { rotulo: "Endereço do imóvel", placeholder: "Rua, número, bairro, cidade" },
+    extras: [
+      { chave: "tipo_imovel", rotulo: "Tipo de imóvel", opcoes: ["Casa", "Apartamento", "Sobrado", "Chácara", "Casa em condomínio"] },
+      { chave: "ocupacao", rotulo: "Ocupação", opcoes: ["Moradia habitual", "Veraneio", "Alugado para terceiros", "Desocupado"] },
+      { chave: "cobertura_incendio", rotulo: "Cobertura de incêndio (R$)", numero: true },
+    ],
+  },
+  Empresarial: {
+    bem: { rotulo: "Empresa / atividade", placeholder: "Ex.: Lanchonete, lavanderia, escritório" },
+    extras: [
+      { chave: "cnpj", rotulo: "CNPJ" },
+      { chave: "endereco_risco", rotulo: "Endereço do risco", largo: true },
+      { chave: "cobertura_basica", rotulo: "Cobertura básica (R$)", numero: true },
+    ],
+  },
+  Vida: {
+    bem: { rotulo: "Segurado(s)", placeholder: "Quem está coberto" },
+    extras: [
+      { chave: "modalidade", rotulo: "Modalidade", opcoes: ["Individual", "Em grupo / empresarial"] },
+      { chave: "capital", rotulo: "Capital segurado (R$)", numero: true },
+      { chave: "beneficiarios", rotulo: "Beneficiários", largo: true },
+    ],
+  },
+  "Saúde": {
+    bem: { rotulo: "Plano", placeholder: "Ex.: Unimed Estilo, Hapvida Mix" },
+    inicio: "Início do contrato",
+    fim: "Aniversário do contrato (reajuste)",
+    extras: [
+      { chave: "contratacao", rotulo: "Contratação", opcoes: ["Individual", "Familiar", "Empresarial (PME)", "Coletivo por adesão"] },
+      { chave: "vidas", rotulo: "Nº de vidas", numero: true },
+      { chave: "acomodacao", rotulo: "Acomodação", opcoes: ["Enfermaria", "Apartamento"] },
+      { chave: "coparticipacao", rotulo: "Coparticipação", opcoes: ["Sem coparticipação", "Com coparticipação"] },
+      { chave: "abrangencia", rotulo: "Abrangência", opcoes: ["Municipal", "Regional", "Estadual", "Nacional"] },
+      { chave: "carteirinha", rotulo: "Nº da carteirinha" },
+      { chave: "beneficiarios", rotulo: "Beneficiários (nomes)", largo: true },
+    ],
+  },
+  Viagem: {
+    bem: { rotulo: "Destino", placeholder: "Ex.: Europa, Estados Unidos" },
+    inicio: "Data de ida",
+    fim: "Data de volta",
+    extras: [
+      { chave: "viajantes", rotulo: "Viajantes", largo: true },
+      { chave: "motivo", rotulo: "Motivo", opcoes: ["Lazer", "Negócios", "Estudos"] },
+    ],
+  },
+  Pet: {
+    bem: { rotulo: "Nome do pet", placeholder: "Ex.: Thor" },
+    extras: [
+      { chave: "especie", rotulo: "Espécie", opcoes: ["Cachorro", "Gato"] },
+      { chave: "raca", rotulo: "Raça" },
+      { chave: "idade", rotulo: "Idade" },
+    ],
+  },
+  Rural: {
+    bem: { rotulo: "Propriedade / bem rural", placeholder: "Ex.: Sítio São José, trator" },
+    extras: [
+      { chave: "area", rotulo: "Área (ha)", numero: true },
+      { chave: "cultura", rotulo: "Cultura / atividade", placeholder: "Soja, gado, maquinário..." },
+    ],
+  },
+  "Responsabilidade Civil": {
+    bem: { rotulo: "Profissão / atividade", placeholder: "Ex.: Médico, engenheiro, síndico" },
+    extras: [
+      { chave: "registro", rotulo: "Registro profissional", placeholder: "CRM, CREA..." },
+      { chave: "limite", rotulo: "Limite de cobertura (R$)", numero: true },
+    ],
+  },
+  Outro: { bem: { rotulo: "Bem segurado", placeholder: "O que está segurado" }, extras: [] },
+};
+export const configRamo = (ramo: string | null | undefined): ConfigRamo => CONFIG_RAMO[ramo ?? ""] ?? CONFIG_RAMO.Outro;
+
+/** Seguradora aparece no ramo? Sem ramos marcados = todos os ramos, menos Saúde (operadoras de saúde são à parte). */
+export const parceiroAtendeRamo = (ramos: string[] | null | undefined, ramo: string) =>
+  ramos && ramos.length ? ramos.includes(ramo) : ramo !== "Saúde";
+
+/** Resumo legível dos campos extras de um seguro. */
+export function resumoExtras(ramo: string, dados: Record<string, string> | null | undefined): string[] {
+  if (!dados) return [];
+  return configRamo(ramo).extras.filter((c) => dados[c.chave]).map((c) => (c.opcoes ? dados[c.chave] : `${c.rotulo}: ${dados[c.chave]}`));
+}

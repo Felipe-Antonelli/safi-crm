@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Cake, ClipboardList, KeyRound, Mail, MapPin, Pencil, Phone, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
 import { q, q1 } from "@/lib/db";
 import { data, dinheiro, diasEntre, hojeISO, linkWhats } from "@/lib/format";
-import { FORMAS_PAGAMENTO, STATUS_COTACAO, situacaoSeguro, type StatusCotacao } from "@/lib/regras";
+import { FORMAS_PAGAMENTO, STATUS_COTACAO, resumoExtras, situacaoSeguro, type StatusCotacao } from "@/lib/regras";
 import { BadgeSituacao, PageHeader, Vazio } from "@/components/ui";
 import { FormAcao } from "@/components/FormAcao";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -44,10 +44,10 @@ export default async function ClienteDetalhe({ params }: { params: Promise<{ id:
   const [seguros, consorcios, cotacoes, notas] = await Promise.all([
     q<{
       id: number; ramo: string; descricao: string | null; placa: string | null; apolice: string | null; parceiro: string | null;
-      inicio: string; fim: string; premio: string; comissao_pct: string; forma_pagamento: string; parcelas: number; status: string;
+      inicio: string; fim: string; premio: string; comissao_pct: string; forma_pagamento: string; parcelas: number; status: string; dados: Record<string, string> | null;
     }>(
       `SELECT s.id, s.ramo, s.descricao, s.placa, s.apolice, p.nome AS parceiro, s.inicio::text AS inicio, s.fim::text AS fim,
-              s.premio::text AS premio, s.comissao_pct::text AS comissao_pct, s.forma_pagamento, s.parcelas, s.status
+              s.premio::text AS premio, s.comissao_pct::text AS comissao_pct, s.forma_pagamento, s.parcelas, s.status, s.dados
          FROM seguros s LEFT JOIN parceiros p ON p.id = s.parceiro_id
         WHERE s.cliente_id = $1
         ORDER BY (s.status = 'ativo') DESC, s.fim DESC`,
@@ -177,7 +177,7 @@ export default async function ClienteDetalhe({ params }: { params: Promise<{ id:
                             <span className="text-sm text-safi-muted">{s.parceiro ?? "Seguradora não informada"}</span>
                           </div>
                           <p className="mt-1 truncate text-sm text-safi-muted">
-                            {[s.descricao, s.placa, s.apolice && `Apólice ${s.apolice}`].filter(Boolean).join(" · ") || "—"}
+                            {[s.descricao, s.placa, ...resumoExtras(s.ramo, s.dados), s.apolice && `${s.ramo === "Saúde" ? "Contrato" : "Apólice"} ${s.apolice}`].filter(Boolean).join(" · ") || "—"}
                           </p>
                           <p className="mt-1 text-xs text-safi-muted">
                             Vigência {data(s.inicio)} a <strong className="text-safi-navy">{data(s.fim)}</strong>

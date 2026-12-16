@@ -6,7 +6,7 @@ import { FormAcao } from "./FormAcao";
 import { SubmitButton } from "./SubmitButton";
 import { Campo } from "./ui";
 import { salvarSeguro } from "@/app/(app)/seguros/actions";
-import { FORMAS_PAGAMENTO, RAMOS, cronogramaComissao } from "@/lib/regras";
+import { FORMAS_PAGAMENTO, RAMOS, configRamo, cronogramaComissao, parceiroAtendeRamo } from "@/lib/regras";
 import { dinheiro, mesCurto } from "@/lib/format";
 import { paraNumero } from "@/lib/form";
 
@@ -28,8 +28,13 @@ export type SeguroDados = {
   observacoes?: string | null;
   renovado_de?: number | null;
   cotacao_id?: number | null;
+  dados?: Record<string, string> | null;
 };
-type Opcao = { id: number; nome: string; comissao_padrao?: string | null };
+type Opcao = { id: number; nome: string; comissao_padrao?: string | null; ramos?: string[] | string | null };
+
+// o driver pode devolver TEXT[] como array ou como texto "{a,b}"
+const listaRamos = (v: Opcao["ramos"]): string[] | null =>
+  Array.isArray(v) ? v : typeof v === "string" && v.length > 2 ? v.slice(1, -1).split(",").map((x) => x.replace(/^"|"$/g, "")) : null;
 
 function maisUmAno(iso: string) {
   const [a, m, d] = iso.split("-");
@@ -44,6 +49,10 @@ export function SeguroForm({ s = {}, clientes, parceiros }: { s?: SeguroDados; c
   const [pct, setPct] = useState(fmt(s.comissao_pct));
   const [forma, setForma] = useState(s.forma_pagamento ?? "cartao");
   const [parcelas, setParcelas] = useState(String(s.parcelas ?? 1));
+  const [ramo, setRamo] = useState(s.ramo ?? "Auto");
+  const [parceiroId, setParceiroId] = useState(s.parceiro_id ? String(s.parceiro_id) : "");
+  const cfg = configRamo(ramo);
+  const parceirosDoRamo = parceiros.filter((p) => parceiroAtendeRamo(listaRamos(p.ramos), ramo) || String(p.id) === parceiroId);
   const parcelado = !FORMAS_PAGAMENTO[forma as keyof typeof FORMAS_PAGAMENTO]?.comissaoAVista;
 
   const cronograma = useMemo(() => {
@@ -70,40 +79,76 @@ export function SeguroForm({ s = {}, clientes, parceiros }: { s?: SeguroDados; c
           </select>
         </Campo>
         <Campo rotulo="Ramo *">
-          <select name="ramo" defaultValue={s.ramo ?? "Auto"} className="input">
+          <select
+            name="ramo"
+            value={ramo}
+            onChange={(e) => {
+              const novo = e.target.value;
+              setRamo(novo);
+              const atual = parceiros.find((p) => String(p.id) === parceiroId);
+              if (atual && !parceiroAtendeRamo(listaRamos(atual.ramos), novo)) setParceiroId("");
+            }}
+            className="input"
+          >
             {RAMOS.map((r) => (
               <option key={r}>{r}</option>
             ))}
           </select>
         </Campo>
 
-        <Campo rotulo="Seguradora">
+        <Campo rotulo={ramo === "Saúde" ? "Operadora" : "Seguradora"}>
           <select
             name="parceiro_id"
-            defaultValue={s.parceiro_id ?? ""}
+            value={parceiroId}
             className="input"
             onChange={(e) => {
+              setParceiroId(e.target.value);
               const p = parceiros.find((x) => x.id === Number(e.target.value));
               if (p?.comissao_padrao && !pct) setPct(fmt(p.comissao_padrao));
             }}
           >
             <option value="">—</option>
-            {parceiros.map((p) => (
+            {parceirosDoRamo.map((p) => (
               <option key={p.id} value={p.id}>{p.nome}</option>
             ))}
           </select>
         </Campo>
-        <Campo rotulo="Nº da apólice">
+        <Campo rotulo={ramo === "Saúde" ? "Nº do contrato" : "Nº da apólice"}>
           <input name="apolice" defaultValue={s.apolice ?? ""} className="input" />
         </Campo>
-        <Campo rotulo="Placa">
-          <input name="placa" defaultValue={s.placa ?? ""} className="input uppercase" />
-        </Campo>
-        <Campo rotulo="Bem segurado (veículo, imóvel...)" className="sm:col-span-2 lg:col-span-3">
-          <input name="descricao" placeholder="Ex.: Fiat Toro Ranch 2024" defaultValue={s.descricao ?? ""} className="input" />
+        {cfg.placa ? (
+          <Campo rotulo="Placa">
+            <input name="placa" defaultValue={s.placa ?? ""} className="input uppercase" />
+          </Campo>
+        ) : (
+          <div className="hidden lg:block" />
+        )}
+        <Campo rotulo={cfg.bem.rotulo} className="sm:col-span-2 lg:col-span-3">
+          <input name="descricao" placeholder={cfg.bem.placeholder} defaultValue={s.descricao ?? ""} className="input" />
         </Campo>
 
-        <Campo rotulo="Início da vigência *">
+        {cfg.extras.map((c) => (
+          <Campo key={`${ramo}-${c.chave}`} rotulo={c.rotulo} className={c.largo ? "sm:col-span-2 lg:col-span-3" : undefined}>
+            {c.opcoes ? (
+              <select name={`extra_${c.chave}`} defaultValue={s.dados?.[c.chave] ?? ""} className="input">
+                <option value="">—</option>
+                {c.opcoes.map((o) => (
+                  <option key={o}>{o}</option>
+                ))}
+              </select>
+            ) : (
+              <input
+                name={`extra_${c.chave}`}
+                defaultValue={s.dados?.[c.chave] ?? ""}
+                placeholder={c.placeholder}
+                inputMode={c.numero ? "decimal" : undefined}
+                className="input"
+              />
+            )}
+          </Campo>
+        ))}
+
+        <Campo rotulo={`${cfg.inicio ?? "Início da vigência"} *`}>
           <input
             name="inicio"
             type="date"
@@ -116,7 +161,7 @@ export function SeguroForm({ s = {}, clientes, parceiros }: { s?: SeguroDados; c
             className="input"
           />
         </Campo>
-        <Campo rotulo="Fim da vigência (renovação) *">
+        <Campo rotulo={`${cfg.fim ?? "Fim da vigência (renovação)"} *`}>
           <input name="fim" type="date" required value={fim} onChange={(e) => setFim(e.target.value)} className="input" />
         </Campo>
         <Campo rotulo="Situação">

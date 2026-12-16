@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { q, q1 } from "@/lib/db";
 import { exigirSessao } from "@/lib/auth";
 import { dataISO, ErroForm, inteiro, obrig, tratar, txt, valor, type EstadoAcao } from "@/lib/form";
-import { FORMAS_PAGAMENTO } from "@/lib/regras";
+import { FORMAS_PAGAMENTO, configRamo } from "@/lib/regras";
 
 export async function salvarSeguro(_: EstadoAcao, fd: FormData): Promise<EstadoAcao> {
   await exigirSessao();
@@ -21,13 +21,20 @@ export async function salvarSeguro(_: EstadoAcao, fd: FormData): Promise<EstadoA
     const forma = txt(fd, "forma_pagamento") ?? "cartao";
     if (!(forma in FORMAS_PAGAMENTO)) throw new ErroForm("Forma de pagamento inválida.");
     const parcelas = Math.min(24, Math.max(1, inteiro(fd, "parcelas") ?? 1));
+    const ramo = obrig(fd, "ramo", "ramo");
+    const cfg = configRamo(ramo);
+    const dados: Record<string, string> = {};
+    for (const c of cfg.extras) {
+      const v = txt(fd, `extra_${c.chave}`);
+      if (v) dados[c.chave] = v.slice(0, 500);
+    }
     const campos = [
       clienteId,
       Number(fd.get("parceiro_id")) || null,
-      obrig(fd, "ramo", "ramo"),
+      ramo,
       txt(fd, "apolice"),
       txt(fd, "descricao"),
-      txt(fd, "placa")?.toUpperCase() ?? null,
+      cfg.placa ? (txt(fd, "placa")?.toUpperCase() ?? null) : null,
       inicio,
       fim,
       valor(fd, "premio") ?? 0,
@@ -36,18 +43,19 @@ export async function salvarSeguro(_: EstadoAcao, fd: FormData): Promise<EstadoA
       parcelas,
       txt(fd, "status") ?? "ativo",
       txt(fd, "observacoes"),
+      Object.keys(dados).length ? JSON.stringify(dados) : null,
     ];
     if (id) {
       await q(
         `UPDATE seguros SET cliente_id=$1, parceiro_id=$2, ramo=$3, apolice=$4, descricao=$5, placa=$6, inicio=$7, fim=$8,
-                premio=$9, comissao_pct=$10, forma_pagamento=$11, parcelas=$12, status=$13, observacoes=$14 WHERE id=$15`,
+                premio=$9, comissao_pct=$10, forma_pagamento=$11, parcelas=$12, status=$13, observacoes=$14, dados=$15::text::jsonb WHERE id=$16`,
         [...campos, id],
       );
     } else {
       const renovadoDe = Number(fd.get("renovado_de")) || null;
       const novo = await q1<{ id: number }>(
-        `INSERT INTO seguros (cliente_id, parceiro_id, ramo, apolice, descricao, placa, inicio, fim, premio, comissao_pct, forma_pagamento, parcelas, status, observacoes, renovado_de)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,
+        `INSERT INTO seguros (cliente_id, parceiro_id, ramo, apolice, descricao, placa, inicio, fim, premio, comissao_pct, forma_pagamento, parcelas, status, observacoes, dados, renovado_de)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::text::jsonb,$16) RETURNING id`,
         [...campos, renovadoDe],
       );
       id = novo!.id;
