@@ -27,8 +27,9 @@ const MAX_PDF = 8 * 1024 * 1024;
 
 /** Primeiro link https da mensagem colada. */
 export function extrairLink(texto: string): string | null {
-  const m = texto.match(/https:\/\/[^\s<>"']+/i);
-  return m ? m[0].replace(/[.,;)]+$/, "") : null;
+  // WhatsApp marca itálico/negrito com _ * ~ em volta do link: "_https://...pdf_."
+  const m = texto.match(/https:\/\/[^\s<>"'*~]+/i);
+  return m ? m[0].replace(/[._,;:!?)\]*~]+$/, "") : null;
 }
 
 /** Só baixamos PDFs do Aggilizador (evita o servidor buscar endereços arbitrários). */
@@ -142,6 +143,7 @@ export async function lerPdfAggilizador(dados: Buffer): Promise<DetalhesProposta
 
 /** Dados que vêm só da mensagem do WhatsApp ("Olá, Mateus... referente ao item X."). */
 export function lerMensagem(texto: string) {
+  texto = texto.replace(/[*_~]/g, "");
   return {
     primeiroNome: limpo(texto.match(/Ol[aá],?\s+([^.,!\n]+)[.,!]/i)?.[1]),
     item: limpo(texto.match(/referente ao item\s+(.+?)\.\s*(?:Para abrir|$)/is)?.[1]),
