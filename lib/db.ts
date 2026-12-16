@@ -117,6 +117,7 @@ CREATE TABLE IF NOT EXISTS cotacoes (
 
 ALTER TABLE cotacoes ADD COLUMN IF NOT EXISTS detalhes JSONB;
 UPDATE cotacoes SET status = 'nova' WHERE status = 'cotando';
+UPDATE cotacoes SET detalhes = (detalhes #>> '{}')::jsonb WHERE jsonb_typeof(detalhes) = 'string';
 
 CREATE TABLE IF NOT EXISTS cotacao_historico (
   id SERIAL PRIMARY KEY,

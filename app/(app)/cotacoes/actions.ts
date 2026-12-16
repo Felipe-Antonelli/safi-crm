@@ -200,7 +200,7 @@ export async function importarProposta(_: EstadoAcao, fd: FormData): Promise<Est
     }
     const ct = await q1<{ id: number }>(
       `INSERT INTO cotacoes (cliente_id, contato_nome, contato_telefone, produto, ramo, descricao, seguradora, valor, link, arquivo_id, status, proximo_contato, origem, detalhes)
-       VALUES ($1,$2,$3,'seguro',$4,$5,NULL,$6,$7,$8,'proposta',$9,$10,$11) RETURNING id`,
+       VALUES ($1,$2,$3,'seguro',$4,$5,NULL,$6,$7,$8,'proposta',$9,$10,$11::text::jsonb) RETURNING id`,
       [
         clienteId,
         nome,

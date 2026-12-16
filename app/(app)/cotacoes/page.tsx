@@ -299,7 +299,7 @@ function Detalhe({ c, historico, hoje, voltar }: { c: Card; historico: { id: num
         <p className="mt-2 text-xs text-safi-muted">Dica: o WhatsApp não anexa o PDF sozinho. Abra o PDF, salve e anexe na conversa — ou cole o link da proposta aqui.</p>
       )}
 
-      {c.detalhes && <ResumoProposta d={c.detalhes} />}
+      {lerDetalhes(c.detalhes) && <ResumoProposta d={lerDetalhes(c.detalhes)!} />}
 
       {aberta && (
         <div className="mt-5 rounded-xl border border-safi-line p-4">
@@ -429,4 +429,19 @@ function ResumoProposta({ d }: { d: DetalhesProposta }) {
       )}
     </div>
   );
+}
+
+/** Aceita detalhes salvos como objeto ou como texto JSON; devolve null se não for uma proposta válida. */
+function lerDetalhes(v: unknown): DetalhesProposta | null {
+  let d = v;
+  if (typeof d === "string") {
+    try {
+      d = JSON.parse(d);
+    } catch {
+      return null;
+    }
+  }
+  if (!d || typeof d !== "object") return null;
+  const p = d as DetalhesProposta;
+  return { ...p, opcoes: Array.isArray(p.opcoes) ? p.opcoes : [] };
 }
