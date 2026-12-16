@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { q } from "@/lib/db";
 import { data, dinheiro, diasEntre, hojeISO, numero, somarDias } from "@/lib/format";
-import { RAMOS, resumoExtras, situacaoSeguro } from "@/lib/regras";
+import { RAMOS, comissaoSeguro, resumoExtras, situacaoSeguro } from "@/lib/regras";
 import { BadgeSituacao, Filtro, PageHeader, Vazio } from "@/components/ui";
 
 export const metadata = { title: "Seguros" };
@@ -35,10 +35,10 @@ export default async function Seguros({ searchParams }: { searchParams: Promise<
 
   const seguros = await q<{
     id: number; cliente_id: number; cliente: string; ramo: string; descricao: string | null; placa: string | null; parceiro: string | null;
-    fim: string; premio: string; comissao_pct: string; status: string; dados: Record<string, string> | null;
+    fim: string; premio: string; comissao_pct: string; comissao_valor: string | null; status: string; dados: Record<string, string> | null;
   }>(
     `SELECT s.id, s.cliente_id, c.nome AS cliente, s.ramo, s.descricao, s.placa, pa.nome AS parceiro, s.fim::text AS fim,
-            s.premio::text AS premio, s.comissao_pct::text AS comissao_pct, s.status, s.dados
+            s.premio::text AS premio, s.comissao_pct::text AS comissao_pct, s.comissao_valor::text AS comissao_valor, s.status, s.dados
        FROM seguros s JOIN clientes c ON c.id = s.cliente_id LEFT JOIN parceiros pa ON pa.id = s.parceiro_id
        ${where}
       ORDER BY ${visao === "todos" ? "s.fim DESC" : "s.fim ASC"} LIMIT 1000`,
@@ -126,8 +126,8 @@ export default async function Seguros({ searchParams }: { searchParams: Promise<
                     </td>
                     <td className="td text-right font-semibold">{dinheiro(s.premio)}</td>
                     <td className="td text-right">
-                      <span className="mr-2 text-xs text-safi-muted">{numero(s.comissao_pct)}%</span>
-                      {dinheiro((Number(s.premio) * Number(s.comissao_pct)) / 100)}
+                      <span className="mr-2 text-xs text-safi-muted">{s.comissao_valor != null ? "valor fixo" : `${numero(s.comissao_pct)}%`}</span>
+                      {dinheiro(comissaoSeguro(s))}
                     </td>
                   </tr>
                 );

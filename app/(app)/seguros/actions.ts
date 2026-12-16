@@ -28,6 +28,9 @@ export async function salvarSeguro(_: EstadoAcao, fd: FormData): Promise<EstadoA
       const v = txt(fd, `extra_${c.chave}`);
       if (v) dados[c.chave] = v.slice(0, 500);
     }
+    const porValor = txt(fd, "comissao_modo") === "valor";
+    const comissaoValor = porValor ? valor(fd, "comissao_valor") : null;
+    if (porValor && comissaoValor == null) throw new ErroForm("Informe o valor da comissão recebida.");
     const campos = [
       clienteId,
       Number(fd.get("parceiro_id")) || null,
@@ -38,24 +41,25 @@ export async function salvarSeguro(_: EstadoAcao, fd: FormData): Promise<EstadoA
       inicio,
       fim,
       valor(fd, "premio") ?? 0,
-      valor(fd, "comissao_pct") ?? 0,
+      porValor ? 0 : (valor(fd, "comissao_pct") ?? 0),
       forma,
       parcelas,
       txt(fd, "status") ?? "ativo",
       txt(fd, "observacoes"),
       Object.keys(dados).length ? JSON.stringify(dados) : null,
+      comissaoValor,
     ];
     if (id) {
       await q(
         `UPDATE seguros SET cliente_id=$1, parceiro_id=$2, ramo=$3, apolice=$4, descricao=$5, placa=$6, inicio=$7, fim=$8,
-                premio=$9, comissao_pct=$10, forma_pagamento=$11, parcelas=$12, status=$13, observacoes=$14, dados=$15::text::jsonb WHERE id=$16`,
+                premio=$9, comissao_pct=$10, forma_pagamento=$11, parcelas=$12, status=$13, observacoes=$14, dados=$15::text::jsonb, comissao_valor=$16 WHERE id=$17`,
         [...campos, id],
       );
     } else {
       const renovadoDe = Number(fd.get("renovado_de")) || null;
       const novo = await q1<{ id: number }>(
-        `INSERT INTO seguros (cliente_id, parceiro_id, ramo, apolice, descricao, placa, inicio, fim, premio, comissao_pct, forma_pagamento, parcelas, status, observacoes, dados, renovado_de)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::text::jsonb,$16) RETURNING id`,
+        `INSERT INTO seguros (cliente_id, parceiro_id, ramo, apolice, descricao, placa, inicio, fim, premio, comissao_pct, forma_pagamento, parcelas, status, observacoes, dados, comissao_valor, renovado_de)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::text::jsonb,$16,$17) RETURNING id`,
         [...campos, renovadoDe],
       );
       id = novo!.id;

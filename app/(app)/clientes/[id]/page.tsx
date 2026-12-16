@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Cake, ClipboardList, KeyRound, Mail, MapPin, Pencil, Phone, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
 import { q, q1 } from "@/lib/db";
 import { data, dinheiro, diasEntre, hojeISO, linkWhats } from "@/lib/format";
-import { FORMAS_PAGAMENTO, STATUS_COTACAO, resumoExtras, situacaoSeguro, type StatusCotacao } from "@/lib/regras";
+import { FORMAS_PAGAMENTO, STATUS_COTACAO, comissaoSeguro, resumoExtras, situacaoSeguro, type StatusCotacao } from "@/lib/regras";
 import { BadgeSituacao, PageHeader, Vazio } from "@/components/ui";
 import { FormAcao } from "@/components/FormAcao";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -44,10 +44,10 @@ export default async function ClienteDetalhe({ params }: { params: Promise<{ id:
   const [seguros, consorcios, cotacoes, notas] = await Promise.all([
     q<{
       id: number; ramo: string; descricao: string | null; placa: string | null; apolice: string | null; parceiro: string | null;
-      inicio: string; fim: string; premio: string; comissao_pct: string; forma_pagamento: string; parcelas: number; status: string; dados: Record<string, string> | null;
+      inicio: string; fim: string; premio: string; comissao_pct: string; comissao_valor: string | null; forma_pagamento: string; parcelas: number; status: string; dados: Record<string, string> | null;
     }>(
       `SELECT s.id, s.ramo, s.descricao, s.placa, s.apolice, p.nome AS parceiro, s.inicio::text AS inicio, s.fim::text AS fim,
-              s.premio::text AS premio, s.comissao_pct::text AS comissao_pct, s.forma_pagamento, s.parcelas, s.status, s.dados
+              s.premio::text AS premio, s.comissao_pct::text AS comissao_pct, s.comissao_valor::text AS comissao_valor, s.forma_pagamento, s.parcelas, s.status, s.dados
          FROM seguros s LEFT JOIN parceiros p ON p.id = s.parceiro_id
         WHERE s.cliente_id = $1
         ORDER BY (s.status = 'ativo') DESC, s.fim DESC`,
@@ -166,7 +166,7 @@ export default async function ClienteDetalhe({ params }: { params: Promise<{ id:
                 {seguros.map((s) => {
                   const sit = situacaoSeguro(s.status, s.fim, hoje);
                   const dias = diasEntre(hoje, s.fim);
-                  const comissao = (Number(s.premio) * Number(s.comissao_pct)) / 100;
+                  const comissao = comissaoSeguro(s);
                   return (
                     <li key={s.id} className="border-t border-safi-line first:border-t-0">
                       <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
@@ -189,7 +189,7 @@ export default async function ClienteDetalhe({ params }: { params: Promise<{ id:
                           <div>
                             <p className="font-semibold">{dinheiro(s.premio)}</p>
                             <p className="text-xs text-safi-muted">
-                              comissão {dinheiro(comissao)} · {FORMAS_PAGAMENTO[s.forma_pagamento as keyof typeof FORMAS_PAGAMENTO]?.rotulo ?? s.forma_pagamento}
+                              comissão {dinheiro(comissao)}{s.comissao_valor != null ? " (valor único)" : ""} · {FORMAS_PAGAMENTO[s.forma_pagamento as keyof typeof FORMAS_PAGAMENTO]?.rotulo ?? s.forma_pagamento}
                               {s.parcelas > 1 && !["cartao", "avista"].includes(s.forma_pagamento) ? ` ${s.parcelas}x` : ""}
                             </p>
                           </div>

@@ -32,11 +32,14 @@ export function cronogramaComissao(s: {
   inicio: string;
   premio: number;
   comissao_pct: number;
+  comissao_valor?: number | string | null;
   forma_pagamento: string;
   parcelas: number;
 }): { mes: string; valor: number }[] {
-  const total = round2((Number(s.premio) * Number(s.comissao_pct)) / 100);
+  const total = comissaoSeguro(s);
   const mes0 = s.inicio.slice(0, 7);
+  // comissão em valor fixo (ex.: plano de saúde): recebida de uma vez, no mês de início
+  if (temValorFixo(s.comissao_valor)) return [{ mes: mes0, valor: total }];
   const forma = (FORMAS_PAGAMENTO as Record<string, { comissaoAVista: boolean }>)[s.forma_pagamento];
   const n = Math.max(1, Number(s.parcelas) || 1);
   if (!forma || forma.comissaoAVista || n === 1) return [{ mes: mes0, valor: total }];
@@ -47,6 +50,17 @@ export function cronogramaComissao(s: {
 }
 
 export const round2 = (v: number) => Math.round(v * 100) / 100;
+
+const temValorFixo = (v: unknown) => v !== null && v !== undefined && v !== "" && !Number.isNaN(Number(v));
+
+/** Comissão total do seguro: valor fixo (R$) quando informado; senão prêmio × %. */
+export function comissaoSeguro(s: { premio: number | string; comissao_pct: number | string; comissao_valor?: number | string | null }) {
+  if (temValorFixo(s.comissao_valor)) return round2(Number(s.comissao_valor));
+  return round2((Number(s.premio) * Number(s.comissao_pct)) / 100);
+}
+
+/** SQL equivalente a comissaoSeguro (alias da tabela seguros = s). */
+export const SQL_COMISSAO = "COALESCE(s.comissao_valor, s.premio * s.comissao_pct / 100)";
 
 export type SituacaoSeguro = "ativo" | "vencendo" | "vencido" | "cancelado" | "renovado";
 
@@ -65,6 +79,10 @@ export type CampoExtra = { chave: string; rotulo: string; placeholder?: string; 
 export type ConfigRamo = {
   bem: { rotulo: string; placeholder: string };
   placa?: boolean;
+  /** rótulo do campo de prêmio */
+  premio?: string;
+  /** comissão normalmente é um valor fixo em R$, recebido uma vez (ex.: saúde) */
+  comissaoFixa?: boolean;
   inicio?: string;
   fim?: string;
   extras: CampoExtra[];
@@ -118,6 +136,8 @@ export const CONFIG_RAMO: Record<string, ConfigRamo> = {
   },
   "Saúde": {
     bem: { rotulo: "Plano", placeholder: "Ex.: Unimed Estilo, Hapvida Mix" },
+    premio: "Mensalidade do plano (R$)",
+    comissaoFixa: true,
     inicio: "Início do contrato",
     fim: "Aniversário do contrato (reajuste)",
     extras: [

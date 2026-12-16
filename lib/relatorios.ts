@@ -1,6 +1,6 @@
 import "server-only";
 import { q } from "./db";
-import { cronogramaComissao, round2 } from "./regras";
+import { SQL_COMISSAO, comissaoSeguro, cronogramaComissao, round2 } from "./regras";
 import { somarMeses } from "./format";
 
 export type Mes = {
@@ -30,8 +30,8 @@ export async function resumoMensal(deMes: string, ateMes: string): Promise<Mes[]
   const fimPeriodo = `${somarMeses(ateMes, 1)}-01`;
 
   // para o caixa, apólices emitidas até 24 meses antes ainda podem ter parcelas caindo no período
-  const seguros = await q<{ inicio: string; premio: string; comissao_pct: string; forma_pagamento: string; parcelas: number; status: string }>(
-    `SELECT inicio::text AS inicio, premio::text AS premio, comissao_pct::text AS comissao_pct, forma_pagamento, parcelas, status
+  const seguros = await q<{ inicio: string; premio: string; comissao_pct: string; comissao_valor: string | null; forma_pagamento: string; parcelas: number; status: string }>(
+    `SELECT inicio::text AS inicio, premio::text AS premio, comissao_pct::text AS comissao_pct, comissao_valor::text AS comissao_valor, forma_pagamento, parcelas, status
        FROM seguros WHERE inicio >= $1 AND inicio < $2`,
     [`${somarMeses(deMes, -24)}-01`, fimPeriodo],
   );
@@ -42,10 +42,10 @@ export async function resumoMensal(deMes: string, ateMes: string): Promise<Mes[]
     if (m && s.inicio >= inicioPeriodo) {
       m.apolices += 1;
       m.premios += premio;
-      m.comissao += (premio * pct) / 100;
+      m.comissao += comissaoSeguro({ premio, comissao_pct: pct, comissao_valor: s.comissao_valor });
     }
     if (s.status === "cancelado") continue;
-    for (const c of cronogramaComissao({ inicio: s.inicio, premio, comissao_pct: pct, forma_pagamento: s.forma_pagamento, parcelas: s.parcelas })) {
+    for (const c of cronogramaComissao({ inicio: s.inicio, premio, comissao_pct: pct, comissao_valor: s.comissao_valor, forma_pagamento: s.forma_pagamento, parcelas: s.parcelas })) {
       const mc = mapa.get(c.mes);
       if (mc) mc.caixa += c.valor;
     }
@@ -73,7 +73,7 @@ export async function resumoMensal(deMes: string, ateMes: string): Promise<Mes[]
 export async function carteiraPor(campo: "ramo" | "seguradora", hoje: string) {
   const col = campo === "ramo" ? "s.ramo" : "COALESCE(p.nome, 'Não informada')";
   return q<{ nome: string; qtd: number; premios: string; comissao: string }>(
-    `SELECT ${col} AS nome, count(*)::int AS qtd, sum(s.premio)::text AS premios, sum(s.premio * s.comissao_pct / 100)::text AS comissao
+    `SELECT ${col} AS nome, count(*)::int AS qtd, sum(s.premio)::text AS premios, sum(${SQL_COMISSAO})::text AS comissao
        FROM seguros s LEFT JOIN parceiros p ON p.id = s.parceiro_id
       WHERE s.status = 'ativo' AND s.fim >= $1
       GROUP BY 1 ORDER BY sum(s.premio) DESC`,

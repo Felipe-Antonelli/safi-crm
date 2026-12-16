@@ -13,7 +13,7 @@ export default async function EditarSeguro({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const s = await q1<SeguroDados & { cliente: string }>(
     `SELECT s.id, s.cliente_id, c.nome AS cliente, s.parceiro_id, s.ramo, s.apolice, s.descricao, s.placa, s.inicio::text AS inicio, s.fim::text AS fim,
-            s.premio::text AS premio, s.comissao_pct::text AS comissao_pct, s.forma_pagamento, s.parcelas, s.status, s.observacoes, s.dados
+            s.premio::text AS premio, s.comissao_pct::text AS comissao_pct, s.comissao_valor::text AS comissao_valor, s.forma_pagamento, s.parcelas, s.status, s.observacoes, s.dados
        FROM seguros s JOIN clientes c ON c.id = s.cliente_id WHERE s.id = $1`,
     [Number(id)],
   );

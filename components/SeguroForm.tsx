@@ -22,6 +22,7 @@ export type SeguroDados = {
   fim?: string;
   premio?: string | number;
   comissao_pct?: string | number;
+  comissao_valor?: string | number | null;
   forma_pagamento?: string;
   parcelas?: number;
   status?: string;
@@ -52,15 +53,25 @@ export function SeguroForm({ s = {}, clientes, parceiros }: { s?: SeguroDados; c
   const [ramo, setRamo] = useState(s.ramo ?? "Auto");
   const [parceiroId, setParceiroId] = useState(s.parceiro_id ? String(s.parceiro_id) : "");
   const cfg = configRamo(ramo);
+  const temValor = s.comissao_valor !== null && s.comissao_valor !== undefined && s.comissao_valor !== "";
+  const [modo, setModo] = useState<"pct" | "valor">(temValor || (!s.id && configRamo(s.ramo ?? "Auto").comissaoFixa) ? "valor" : "pct");
+  const [valorFixo, setValorFixo] = useState(temValor ? fmt(s.comissao_valor!) : "");
   const parceirosDoRamo = parceiros.filter((p) => parceiroAtendeRamo(listaRamos(p.ramos), ramo) || String(p.id) === parceiroId);
   const parcelado = !FORMAS_PAGAMENTO[forma as keyof typeof FORMAS_PAGAMENTO]?.comissaoAVista;
 
   const cronograma = useMemo(() => {
+    if (!inicio) return null;
+    if (modo === "valor") {
+      const v = paraNumero(valorFixo);
+      if (v == null) return null;
+      return cronogramaComissao({ inicio, premio: 0, comissao_pct: 0, comissao_valor: v, forma_pagamento: forma, parcelas: 1 });
+    }
     const p = paraNumero(premio);
     const c = paraNumero(pct);
-    if (!inicio || p == null || c == null) return null;
+    if (p == null || c == null) return null;
     return cronogramaComissao({ inicio, premio: p, comissao_pct: c, forma_pagamento: forma, parcelas: Number(parcelas) || 1 });
-  }, [inicio, premio, pct, forma, parcelas]);
+  }, [inicio, premio, pct, forma, parcelas, modo, valorFixo]);
+  const comissaoParcelada = modo === "pct" && parcelado;
   const total = cronograma?.reduce((t, x) => t + x.valor, 0) ?? 0;
 
   return (
@@ -85,6 +96,7 @@ export function SeguroForm({ s = {}, clientes, parceiros }: { s?: SeguroDados; c
             onChange={(e) => {
               const novo = e.target.value;
               setRamo(novo);
+              if (!s.id) setModo(configRamo(novo).comissaoFixa ? "valor" : "pct");
               const atual = parceiros.find((p) => String(p.id) === parceiroId);
               if (atual && !parceiroAtendeRamo(listaRamos(atual.ramos), novo)) setParceiroId("");
             }}
@@ -172,12 +184,32 @@ export function SeguroForm({ s = {}, clientes, parceiros }: { s?: SeguroDados; c
           </select>
         </Campo>
 
-        <Campo rotulo="Prêmio total (R$) *">
-          <input name="premio" inputMode="decimal" required placeholder="0,00" value={premio} onChange={(e) => setPremio(e.target.value)} className="input" />
+        <Campo rotulo={`${cfg.premio ?? "Prêmio total (R$)"}${modo === "pct" ? " *" : ""}`}>
+          <input name="premio" inputMode="decimal" required={modo === "pct"} placeholder="0,00" value={premio} onChange={(e) => setPremio(e.target.value)} className="input" />
         </Campo>
-        <Campo rotulo="Comissão (%) *">
-          <input name="comissao_pct" inputMode="decimal" required placeholder="10" value={pct} onChange={(e) => setPct(e.target.value)} className="input" />
-        </Campo>
+        <div>
+          <input type="hidden" name="comissao_modo" value={modo} />
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <span className="label mb-0">Comissão *</span>
+            <span className="inline-flex rounded-lg border border-safi-line p-0.5 text-xs">
+              {(["valor", "pct"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setModo(m)}
+                  className={`rounded-md px-2 py-0.5 ${modo === m ? "bg-safi-navy text-white" : "text-safi-muted"}`}
+                >
+                  {m === "valor" ? "Valor (R$)" : "% do prêmio"}
+                </button>
+              ))}
+            </span>
+          </div>
+          {modo === "valor" ? (
+            <input name="comissao_valor" inputMode="decimal" required placeholder="Ex.: 446,00" value={valorFixo} onChange={(e) => setValorFixo(e.target.value)} className="input" aria-label="Comissão (R$)" />
+          ) : (
+            <input name="comissao_pct" inputMode="decimal" required placeholder="10" value={pct} onChange={(e) => setPct(e.target.value)} className="input" aria-label="Comissão (%)" />
+          )}
+        </div>
         <Campo rotulo="Forma de pagamento">
           <select name="forma_pagamento" value={forma} onChange={(e) => setForma(e.target.value)} className="input">
             {Object.entries(FORMAS_PAGAMENTO).map(([k, f]) => (
@@ -200,13 +232,15 @@ export function SeguroForm({ s = {}, clientes, parceiros }: { s?: SeguroDados; c
         <div className="mt-5 rounded-xl bg-safi-orangeLight p-4">
           <p className="text-sm">
             Comissão total: <strong>{dinheiro(total)}</strong>{" "}
-            {parcelado && cronograma.length > 1 ? (
+            {comissaoParcelada && cronograma.length > 1 ? (
               <span className="text-safi-muted">— entra aos poucos, {cronograma.length}x de {dinheiro(cronograma[0].valor)} conforme o cliente paga.</span>
             ) : (
-              <span className="text-safi-muted">— entra de uma vez em {mesCurto(cronograma[0].mes)} (100%).</span>
+              <span className="text-safi-muted">
+                — {modo === "valor" ? "valor único, recebido" : "entra"} de uma vez em {mesCurto(cronograma[0].mes)}{modo === "valor" ? "" : " (100%)"}.
+              </span>
             )}
           </p>
-          {parcelado && cronograma.length > 1 && (
+          {comissaoParcelada && cronograma.length > 1 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {cronograma.map((c) => (
                 <span key={c.mes} className="chip bg-white">{mesCurto(c.mes)} · {dinheiro(c.valor)}</span>
