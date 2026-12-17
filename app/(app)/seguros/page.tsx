@@ -1,21 +1,25 @@
 import Link from "next/link";
-import { Plus, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { q } from "@/lib/db";
-import { data, dinheiro, diasEntre, hojeISO, numero, somarDias } from "@/lib/format";
+import { data, dinheiro, diasEntre, hojeISO, numero, somarDias, somarMeses } from "@/lib/format";
 import { RAMOS, comissaoSeguro, resumoExtras, situacaoSeguro } from "@/lib/regras";
 import { BadgeSituacao, Filtro, PageHeader, Vazio } from "@/components/ui";
 
 export const metadata = { title: "Seguros" };
 
-const VISOES = { ativos: "Ativos", vencem: "Vencem em 30 dias", vencidos: "Vencidos", todos: "Todos" } as const;
+const VISOES = { ativos: "Ativos", mes: "Feitos no mês", vencem: "Vencem em 30 dias", vencidos: "Vencidos", todos: "Todos" } as const;
+const NOMES_MES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const nomeMes = (ym: string) => `${NOMES_MES[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 type Visao = keyof typeof VISOES;
 
-export default async function Seguros({ searchParams }: { searchParams: Promise<{ v?: string; ramo?: string; q?: string }> }) {
+export default async function Seguros({ searchParams }: { searchParams: Promise<{ v?: string; ramo?: string; q?: string; mes?: string }> }) {
   const sp = await searchParams;
   const visao: Visao = (sp.v as Visao) in VISOES ? (sp.v as Visao) : "ativos";
   const ramo = sp.ramo && (RAMOS as readonly string[]).includes(sp.ramo) ? sp.ramo : null;
   const busca = (sp.q ?? "").trim();
   const hoje = hojeISO();
+  const mesAtual = hoje.slice(0, 7);
+  const mes = sp.mes && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mes) ? sp.mes : mesAtual;
 
   const cond: string[] = [];
   const params: unknown[] = [];
@@ -25,6 +29,7 @@ export default async function Seguros({ searchParams }: { searchParams: Promise<
   };
   if (visao === "ativos") cond.push(`s.status = 'ativo' AND s.fim >= ${p(hoje)}`);
   if (visao === "vencem") cond.push(`s.status = 'ativo' AND s.fim BETWEEN ${p(hoje)} AND ${p(somarDias(hoje, 30))}`);
+  if (visao === "mes") cond.push(`s.inicio >= ${p(`${mes}-01`)} AND s.inicio < ${p(`${somarMeses(mes, 1)}-01`)}`);
   if (visao === "vencidos") cond.push(`s.status = 'ativo' AND s.fim < ${p(hoje)}`);
   if (ramo) cond.push(`s.ramo = ${p(ramo)}`);
   if (busca) {
@@ -35,22 +40,27 @@ export default async function Seguros({ searchParams }: { searchParams: Promise<
 
   const seguros = await q<{
     id: number; cliente_id: number; cliente: string; ramo: string; descricao: string | null; placa: string | null; parceiro: string | null;
-    fim: string; premio: string; comissao_pct: string; comissao_valor: string | null; status: string; dados: Record<string, string> | null;
+    inicio: string; fim: string; renovado_de: number | null; premio: string; comissao_pct: string; comissao_valor: string | null; status: string; dados: Record<string, string> | null;
   }>(
-    `SELECT s.id, s.cliente_id, c.nome AS cliente, s.ramo, s.descricao, s.placa, pa.nome AS parceiro, s.fim::text AS fim,
+    `SELECT s.id, s.cliente_id, c.nome AS cliente, s.ramo, s.descricao, s.placa, pa.nome AS parceiro, s.inicio::text AS inicio, s.fim::text AS fim, s.renovado_de,
             s.premio::text AS premio, s.comissao_pct::text AS comissao_pct, s.comissao_valor::text AS comissao_valor, s.status, s.dados
        FROM seguros s JOIN clientes c ON c.id = s.cliente_id LEFT JOIN parceiros pa ON pa.id = s.parceiro_id
        ${where}
-      ORDER BY ${visao === "todos" ? "s.fim DESC" : "s.fim ASC"} LIMIT 1000`,
+      ORDER BY ${visao === "mes" ? "s.inicio ASC, c.nome" : visao === "todos" ? "s.fim DESC" : "s.fim ASC"} LIMIT 1000`,
     params,
   );
   const totalPremio = seguros.reduce((t, s) => t + Number(s.premio), 0);
+  const totalComissao = seguros.filter((s) => s.status !== "cancelado").reduce((t, s) => t + comissaoSeguro(s), 0);
+  const clientesMes = new Set(seguros.map((s) => s.cliente_id)).size;
+  const renovacoes = seguros.filter((s) => s.renovado_de).length;
 
-  const url = (o: Partial<{ v: string; ramo: string | null }>) => {
+  const url = (o: Partial<{ v: string; ramo: string | null; mes: string }>) => {
     const u = new URLSearchParams();
     const v = o.v ?? visao;
     const r = o.ramo === undefined ? ramo : o.ramo;
+    const m = o.mes ?? mes;
     if (v !== "ativos") u.set("v", v);
+    if (v === "mes" && m !== mesAtual) u.set("mes", m);
     if (r) u.set("ramo", r);
     if (busca) u.set("q", busca);
     const s = u.toString();
@@ -67,6 +77,7 @@ export default async function Seguros({ searchParams }: { searchParams: Promise<
         <form className="relative w-full max-w-sm">
           {visao !== "ativos" && <input type="hidden" name="v" value={visao} />}
           {ramo && <input type="hidden" name="ramo" value={ramo} />}
+          {visao === "mes" && <input type="hidden" name="mes" value={mes} />}
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input name="q" defaultValue={busca} placeholder="Cliente, apólice, seguradora, placa..." className="input pl-9" />
         </form>
@@ -76,6 +87,45 @@ export default async function Seguros({ searchParams }: { searchParams: Promise<
           ))}
         </div>
       </div>
+      {visao === "mes" && (
+        <div className="card mb-4 p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2">
+              <Link href={url({ mes: somarMeses(mes, -1) })} className="btn-ghost btn-sm" aria-label="Mês anterior"><ChevronLeft className="h-4 w-4" /></Link>
+              <h2 className="min-w-[170px] text-center text-lg font-bold text-safi-navy">{nomeMes(mes)}</h2>
+              <Link href={url({ mes: somarMeses(mes, 1) })} className="btn-ghost btn-sm" aria-label="Próximo mês"><ChevronRight className="h-4 w-4" /></Link>
+            </div>
+            <form className="flex items-center gap-2">
+              <input type="hidden" name="v" value="mes" />
+              {ramo && <input type="hidden" name="ramo" value={ramo} />}
+              <input key={mes} type="month" name="mes" defaultValue={mes} className="input py-1.5" aria-label="Escolher mês" />
+              <button className="btn-primary btn-sm">Ver</button>
+            </form>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {Array.from({ length: 12 }, (_, i) => somarMeses(mesAtual, i - 11)).map((m) => (
+              <Filtro key={m} href={url({ mes: m })} ativo={m === mes}>{NOMES_MES[Number(m.slice(5, 7)) - 1].slice(0, 3)}/{m.slice(2, 4)}</Filtro>
+            ))}
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              ["Seguros feitos", numero(seguros.length)],
+              ["Clientes", numero(clientesMes)],
+              ["Prêmios", dinheiro(totalPremio)],
+              ["Comissão", dinheiro(totalComissao)],
+            ].map(([r, v]) => (
+              <div key={r} className="rounded-xl bg-safi-gray p-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-safi-muted">{r}</p>
+                <p className="mt-1 text-lg font-bold text-safi-navy">{v}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-safi-muted">
+            {numero(seguros.length - renovacoes)} novo(s) · {numero(renovacoes)} renovação(ões) · contados pela data de início da vigência
+          </p>
+        </div>
+      )}
+
       <div className="mb-4 flex flex-wrap gap-2">
         <Filtro href={url({ ramo: null })} ativo={!ramo}>Todos os ramos</Filtro>
         {RAMOS.map((r) => (
@@ -85,7 +135,7 @@ export default async function Seguros({ searchParams }: { searchParams: Promise<
 
       <div className="card overflow-x-auto">
         {seguros.length === 0 ? (
-          <Vazio>Nenhum seguro neste filtro.</Vazio>
+          <Vazio>{visao === "mes" ? `Nenhum seguro com início em ${nomeMes(mes)}.` : "Nenhum seguro neste filtro."}</Vazio>
         ) : (
           <table className="w-full min-w-[860px]">
             <thead className="bg-safi-gray">
@@ -93,6 +143,7 @@ export default async function Seguros({ searchParams }: { searchParams: Promise<
                 <th className="th">Cliente</th>
                 <th className="th">Seguro</th>
                 <th className="th">Seguradora</th>
+                {visao === "mes" && <th className="th">Início</th>}
                 <th className="th">Vencimento</th>
                 <th className="th text-right">Prêmio</th>
                 <th className="th text-right">Comissão</th>
@@ -114,6 +165,12 @@ export default async function Seguros({ searchParams }: { searchParams: Promise<
                       </Link>
                     </td>
                     <td className="td">{s.parceiro ?? "—"}</td>
+                    {visao === "mes" && (
+                      <td className="td">
+                        {data(s.inicio)}
+                        <span className="mt-0.5 block text-xs text-safi-muted">{s.renovado_de ? "Renovação" : "Novo"}</span>
+                      </td>
+                    )}
                     <td className="td">
                       {data(s.fim)}
                       <span className="mt-0.5 block text-xs">

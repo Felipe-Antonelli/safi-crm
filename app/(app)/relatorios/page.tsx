@@ -84,7 +84,7 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
           <tbody>
             {[...meses].reverse().map((m) => (
               <tr key={m.mes} className="tr">
-                <td className="td font-semibold">{mesCurto(m.mes)}</td>
+                <td className="td font-semibold"><Link href={`/seguros?v=mes&mes=${m.mes}`} className="hover:text-safi-orangeDark hover:underline">{mesCurto(m.mes)}</Link></td>
                 <td className="td w-40">
                   <div className="h-2 rounded-full bg-safi-gray">
                     <div className={m.mes === mesAtual ? "h-2 rounded-full bg-safi-orange" : "h-2 rounded-full bg-safi-navy"} style={{ width: `${(m.premios / maxPremio) * 100}%` }} />
