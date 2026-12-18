@@ -15,6 +15,7 @@ type Linha = {
   nascimento: string | null;
   ramos: string[] | null;
   consorcios: number;
+  docs_pendentes: number;
 };
 
 export default async function Clientes({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
@@ -32,7 +33,10 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
   const clientes = await q<Linha>(
     `SELECT c.id, c.nome, c.cpf_cnpj, c.telefone, c.nascimento::text AS nascimento,
             (SELECT array_agg(DISTINCT s.ramo) FROM seguros s WHERE s.cliente_id = c.id AND s.status = 'ativo') AS ramos,
-            (SELECT count(*)::int FROM consorcios k WHERE k.cliente_id = c.id AND k.status <> 'cancelado') AS consorcios
+            (SELECT count(*)::int FROM consorcios k WHERE k.cliente_id = c.id AND k.status <> 'cancelado') AS consorcios,
+            (SELECT count(*)::int FROM seguros s WHERE s.cliente_id = c.id AND s.status = 'ativo' AND s.fim >= CURRENT_DATE AND NOT (
+               EXISTS (SELECT 1 FROM documentos d WHERE d.seguro_id = s.id AND d.tipo = 'proposta') AND
+               EXISTS (SELECT 1 FROM documentos d WHERE d.seguro_id = s.id AND d.tipo = 'apolice'))) AS docs_pendentes
        FROM clientes c ${filtro}
       ORDER BY lower(c.nome) LIMIT 500`,
     params,
@@ -84,6 +88,9 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
                         <span key={r} className="chip">{r}</span>
                       ))}
                       {c.consorcios > 0 && <span className="chip border-safi-orange/40 bg-safi-orangeLight">Consórcio</span>}
+                      {c.docs_pendentes > 0 && (
+                        <span className="chip border-amber-200 bg-amber-50 text-amber-800" title="Seguro ativo sem proposta ou apólice">Docs pendentes</span>
+                      )}
                       {!c.ramos?.length && !c.consorcios && <span className="text-xs text-safi-muted">—</span>}
                     </div>
                   </td>

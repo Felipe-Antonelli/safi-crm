@@ -4,10 +4,11 @@ import { q } from "@/lib/db";
 import { data, dinheiro, diasEntre, hojeISO, numero, somarDias, somarMeses } from "@/lib/format";
 import { RAMOS, comissaoSeguro, resumoExtras, situacaoSeguro } from "@/lib/regras";
 import { BadgeSituacao, Filtro, PageHeader, Vazio } from "@/components/ui";
+import { SeloDocs } from "@/components/Documentos";
 
 export const metadata = { title: "Seguros" };
 
-const VISOES = { ativos: "Ativos", mes: "Feitos no mês", vencem: "Vencem em 30 dias", vencidos: "Vencidos", todos: "Todos" } as const;
+const VISOES = { ativos: "Ativos", mes: "Feitos no mês", docs: "Sem documentos", vencem: "Vencem em 30 dias", vencidos: "Vencidos", todos: "Todos" } as const;
 const NOMES_MES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const nomeMes = (ym: string) => `${NOMES_MES[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 type Visao = keyof typeof VISOES;
@@ -30,6 +31,10 @@ export default async function Seguros({ searchParams }: { searchParams: Promise<
   if (visao === "ativos") cond.push(`s.status = 'ativo' AND s.fim >= ${p(hoje)}`);
   if (visao === "vencem") cond.push(`s.status = 'ativo' AND s.fim BETWEEN ${p(hoje)} AND ${p(somarDias(hoje, 30))}`);
   if (visao === "mes") cond.push(`s.inicio >= ${p(`${mes}-01`)} AND s.inicio < ${p(`${somarMeses(mes, 1)}-01`)}`);
+  if (visao === "docs")
+    cond.push(`s.status = 'ativo' AND s.fim >= ${p(hoje)} AND NOT (
+      EXISTS (SELECT 1 FROM documentos d WHERE d.seguro_id = s.id AND d.tipo = 'proposta') AND
+      EXISTS (SELECT 1 FROM documentos d WHERE d.seguro_id = s.id AND d.tipo = 'apolice'))`);
   if (visao === "vencidos") cond.push(`s.status = 'ativo' AND s.fim < ${p(hoje)}`);
   if (ramo) cond.push(`s.ramo = ${p(ramo)}`);
   if (busca) {
@@ -40,13 +45,15 @@ export default async function Seguros({ searchParams }: { searchParams: Promise<
 
   const seguros = await q<{
     id: number; cliente_id: number; cliente: string; ramo: string; descricao: string | null; placa: string | null; parceiro: string | null;
-    inicio: string; fim: string; renovado_de: number | null; premio: string; comissao_pct: string; comissao_valor: string | null; status: string; dados: Record<string, string> | null;
+    inicio: string; fim: string; renovado_de: number | null; premio: string; comissao_pct: string; comissao_valor: string | null; status: string; dados: Record<string, string> | null; tem_proposta: boolean; tem_apolice: boolean;
   }>(
     `SELECT s.id, s.cliente_id, c.nome AS cliente, s.ramo, s.descricao, s.placa, pa.nome AS parceiro, s.inicio::text AS inicio, s.fim::text AS fim, s.renovado_de,
-            s.premio::text AS premio, s.comissao_pct::text AS comissao_pct, s.comissao_valor::text AS comissao_valor, s.status, s.dados
+            s.premio::text AS premio, s.comissao_pct::text AS comissao_pct, s.comissao_valor::text AS comissao_valor, s.status, s.dados,
+            EXISTS (SELECT 1 FROM documentos d WHERE d.seguro_id = s.id AND d.tipo = 'proposta') AS tem_proposta,
+            EXISTS (SELECT 1 FROM documentos d WHERE d.seguro_id = s.id AND d.tipo = 'apolice') AS tem_apolice
        FROM seguros s JOIN clientes c ON c.id = s.cliente_id LEFT JOIN parceiros pa ON pa.id = s.parceiro_id
        ${where}
-      ORDER BY ${visao === "mes" ? "s.inicio ASC, c.nome" : visao === "todos" ? "s.fim DESC" : "s.fim ASC"} LIMIT 1000`,
+      ORDER BY ${visao === "docs" ? "c.nome" : visao === "mes" ? "s.inicio ASC, c.nome" : visao === "todos" ? "s.fim DESC" : "s.fim ASC"} LIMIT 1000`,
     params,
   );
   const totalPremio = seguros.reduce((t, s) => t + Number(s.premio), 0);
@@ -164,7 +171,14 @@ export default async function Seguros({ searchParams }: { searchParams: Promise<
                         <span className="block text-xs uppercase text-safi-muted">{[s.descricao, s.placa, ...resumoExtras(s.ramo, s.dados).slice(0, 2)].filter(Boolean).join(" · ")}</span>
                       </Link>
                     </td>
-                    <td className="td">{s.parceiro ?? "—"}</td>
+                    <td className="td">
+                      {s.parceiro ?? "—"}
+                      {s.status === "ativo" && (
+                        <span className="mt-1 block">
+                          <SeloDocs proposta={s.tem_proposta} apolice={s.tem_apolice} />
+                        </span>
+                      )}
+                    </td>
                     {visao === "mes" && (
                       <td className="td">
                         {data(s.inicio)}

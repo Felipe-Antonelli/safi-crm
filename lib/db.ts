@@ -132,6 +132,17 @@ CREATE TABLE IF NOT EXISTS recebimentos (
   UNIQUE (tipo, ref_id, mes)
 );
 CREATE INDEX IF NOT EXISTS recebimentos_mes_idx ON recebimentos (mes);
+CREATE TABLE IF NOT EXISTS documentos (
+  id SERIAL PRIMARY KEY,
+  cliente_id INTEGER NOT NULL REFERENCES clientes(id) ON DELETE CASCADE,
+  seguro_id INTEGER REFERENCES seguros(id) ON DELETE CASCADE,
+  tipo TEXT NOT NULL DEFAULT 'outro',
+  arquivo_id INTEGER NOT NULL REFERENCES arquivos(id) ON DELETE CASCADE,
+  nome TEXT NOT NULL,
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS documentos_cliente_idx ON documentos (cliente_id);
+CREATE INDEX IF NOT EXISTS documentos_seguro_idx ON documentos (seguro_id);
 CREATE TABLE IF NOT EXISTS migracoes (nome TEXT PRIMARY KEY, feita_em TIMESTAMPTZ NOT NULL DEFAULT now());
 UPDATE cotacoes SET status = 'nova' WHERE status = 'cotando';
 UPDATE parceiros SET comissao_padrao = 3.5 WHERE nome ILIKE '%servopa%' AND comissao_padrao IS NULL;

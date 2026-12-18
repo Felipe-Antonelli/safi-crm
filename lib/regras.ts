@@ -219,3 +219,7 @@ export function resumoExtras(ramo: string, dados: Record<string, string> | null 
   if (!dados) return [];
   return configRamo(ramo).extras.filter((c) => dados[c.chave]).map((c) => (c.opcoes ? dados[c.chave] : `${c.rotulo}: ${dados[c.chave]}`));
 }
+
+/** Documentos do seguro. Um seguro está "em dia" quando tem proposta e apólice. */
+export const TIPOS_DOC = { proposta: "Proposta", apolice: "Apólice", endosso: "Endosso", boleto: "Boleto / fatura", outro: "Outro" } as const;
+export type TipoDoc = keyof typeof TIPOS_DOC;

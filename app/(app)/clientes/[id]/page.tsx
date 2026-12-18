@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Cake, ClipboardList, KeyRound, Mail, MapPin, Pencil, Phone, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
+import { Cake, ClipboardList, FolderOpen, KeyRound, Mail, MapPin, Pencil, Phone, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
 import { q, q1 } from "@/lib/db";
 import { data, dinheiro, diasEntre, hojeISO, linkWhats } from "@/lib/format";
 import { FORMAS_PAGAMENTO, STATUS_COTACAO, comissaoSeguro, resumoExtras, situacaoSeguro, type StatusCotacao } from "@/lib/regras";
@@ -9,6 +9,8 @@ import { FormAcao } from "@/components/FormAcao";
 import { SubmitButton } from "@/components/SubmitButton";
 import { WhatsIcon } from "@/components/WhatsIcon";
 import { adicionarNota, excluirNota } from "../actions";
+import { documentosDoCliente, situacaoDocs } from "@/lib/documentos";
+import { EnviarDocumentos, LinhaDocumento, SeloDocs } from "@/components/Documentos";
 
 type Cliente = {
   id: number;
@@ -41,7 +43,7 @@ export default async function ClienteDetalhe({ params }: { params: Promise<{ id:
   if (!c) notFound();
   const hoje = hojeISO();
 
-  const [seguros, consorcios, cotacoes, notas] = await Promise.all([
+  const [seguros, consorcios, cotacoes, notas, docs] = await Promise.all([
     q<{
       id: number; ramo: string; descricao: string | null; placa: string | null; apolice: string | null; parceiro: string | null;
       inicio: string; fim: string; premio: string; comissao_pct: string; comissao_valor: string | null; forma_pagamento: string; parcelas: number; status: string; dados: Record<string, string> | null;
@@ -66,7 +68,19 @@ export default async function ClienteDetalhe({ params }: { params: Promise<{ id:
       `SELECT id, texto, autor, to_char(criado_em AT TIME ZONE 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI') AS criado_em FROM notas WHERE cliente_id = $1 ORDER BY id DESC`,
       [id],
     ),
+    documentosDoCliente(id),
   ]);
+
+  const docsDe = (seguroId: number) => docs.filter((d) => d.seguro_id === seguroId);
+  const opcoesSeguro = seguros.map((s) => ({
+    id: s.id,
+    rotulo: [s.ramo, s.parceiro, s.descricao, `${data(s.inicio)}`].filter(Boolean).join(" · ") + (s.status === "ativo" ? "" : ` (${s.status})`),
+  }));
+  const pendencias = seguros
+    .filter((s) => s.status === "ativo" && s.fim >= hoje)
+    .map((s) => ({ s, sit: situacaoDocs(docsDe(s.id)) }))
+    .filter((x) => !x.sit.completo);
+  const temAtivo = seguros.some((s) => s.status === "ativo" && s.fim >= hoje);
 
   const ativos = seguros.filter((s) => s.status === "ativo");
   const premioAtivo = ativos.reduce((t, s) => t + Number(s.premio), 0);
@@ -89,6 +103,21 @@ export default async function ClienteDetalhe({ params }: { params: Promise<{ id:
           <Pencil className="h-4 w-4" /> Editar
         </Link>
       </PageHeader>
+
+      {temAtivo &&
+        (pendencias.length ? (
+          <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <strong>Documentação pendente:</strong>{" "}
+            {pendencias
+              .map(({ s, sit }) => `${s.ramo}${s.parceiro ? ` (${s.parceiro})` : ""}: falta ${[!sit.proposta && "proposta", !sit.apolice && "apólice"].filter(Boolean).join(" e ")}`)
+              .join(" · ")}
+            . <a href="#documentos" className="font-semibold underline">Enviar documentos</a>
+          </div>
+        ) : (
+          <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
+            ✓ Documentação em dia: todos os seguros ativos têm proposta e apólice.
+          </div>
+        ))}
 
       <div className="grid gap-5 xl:grid-cols-[320px_1fr] [&>*]:min-w-0">
         {/* Coluna de dados */}
@@ -179,6 +208,11 @@ export default async function ClienteDetalhe({ params }: { params: Promise<{ id:
                           <p className="mt-1 truncate text-sm text-safi-muted">
                             {[s.descricao, s.placa, ...resumoExtras(s.ramo, s.dados), s.apolice && `${s.ramo === "Saúde" ? "Contrato" : "Apólice"} ${s.apolice}`].filter(Boolean).join(" · ") || "—"}
                           </p>
+                          {((s.status === "ativo" && s.fim >= hoje) || docsDe(s.id).length > 0) && (
+                            <div className="mt-1.5">
+                              <SeloDocs {...situacaoDocs(docsDe(s.id))} />
+                            </div>
+                          )}
                           <p className="mt-1 text-xs text-safi-muted">
                             Vigência {data(s.inicio)} a <strong className="text-safi-navy">{data(s.fim)}</strong>
                             {sit === "vencendo" && <span className="text-amber-700"> · renova em {dias} dias</span>}
@@ -205,6 +239,32 @@ export default async function ClienteDetalhe({ params }: { params: Promise<{ id:
                 })}
               </ul>
             )}
+          </section>
+
+          <section className="card scroll-mt-6" id="documentos">
+            <div className="card-head">
+              <h2 className="card-title"><FolderOpen className="h-4 w-4 text-safi-orange" /> Documentos</h2>
+              <span className="text-xs text-safi-muted">{docs.length} arquivo(s)</span>
+            </div>
+            <div className="p-5">
+              <EnviarDocumentos clienteId={id} seguros={opcoesSeguro} />
+              {docs.length > 0 && (
+                <div className="mt-5 space-y-4">
+                  {[...opcoesSeguro.filter((o) => docsDe(o.id).length), ...(docs.some((d) => !d.seguro_id) ? [{ id: 0, rotulo: "Sem seguro vinculado" }] : [])].map((o) => (
+                    <div key={o.id}>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-safi-muted">{o.rotulo}</p>
+                      <ul className="divide-y divide-safi-line">
+                        {docs
+                          .filter((d) => (o.id ? d.seguro_id === o.id : !d.seguro_id))
+                          .map((d) => (
+                            <LinhaDocumento key={d.id} d={d} seguros={opcoesSeguro} />
+                          ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </section>
 
           <section className="card">
