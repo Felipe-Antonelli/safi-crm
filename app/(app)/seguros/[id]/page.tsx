@@ -24,7 +24,7 @@ export default async function EditarSeguro({ params }: { params: Promise<{ id: s
     listarClientesOpcoes(),
     listarParceiros("seguradora"),
     q<Documento>(
-      `SELECT id, seguro_id, tipo, arquivo_id, nome, to_char(criado_em AT TIME ZONE 'America/Sao_Paulo', 'DD/MM/YYYY') AS criado_em
+      `SELECT id, seguro_id, consorcio_id, tipo, arquivo_id, nome, to_char(criado_em AT TIME ZONE 'America/Sao_Paulo', 'DD/MM/YYYY') AS criado_em
          FROM documentos WHERE seguro_id = $1 ORDER BY tipo, criado_em`,
       [s.id],
     ),

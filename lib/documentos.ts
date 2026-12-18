@@ -5,11 +5,11 @@ import { q } from "./db";
 import { TIPOS_DOC, type TipoDoc } from "./regras";
 export { TIPOS_DOC, type TipoDoc };
 
-export type Documento = { id: number; seguro_id: number | null; tipo: TipoDoc; arquivo_id: number; nome: string; criado_em: string };
+export type Documento = { id: number; seguro_id: number | null; consorcio_id: number | null; tipo: TipoDoc; arquivo_id: number; nome: string; criado_em: string };
 
 export async function documentosDoCliente(clienteId: number) {
   return q<Documento>(
-    `SELECT id, seguro_id, tipo, arquivo_id, nome, to_char(criado_em AT TIME ZONE 'America/Sao_Paulo', 'DD/MM/YYYY') AS criado_em
+    `SELECT id, seguro_id, consorcio_id, tipo, arquivo_id, nome, to_char(criado_em AT TIME ZONE 'America/Sao_Paulo', 'DD/MM/YYYY') AS criado_em
        FROM documentos WHERE cliente_id = $1 ORDER BY criado_em DESC`,
     [clienteId],
   );
@@ -41,6 +41,7 @@ export function detectarTipo(texto: string, nomeArquivo: string): TipoDoc | null
   const t = semAcento(texto);
   const inicio = t.slice(0, 1500);
   if (/endosso/.test(nome)) return "endosso";
+  if (/PARTICIPA[CÇ][AÃ]O A GRUPO\s*DE CONS[OÓ]RCIO|GRUPO DE CONS[OÓ]RCIO, POR ADES[AÃ]O/i.test(t.slice(0, 3000))) return "contrato";
   if (/boleto|fatura/.test(nome)) return "boleto";
   if (/DADOS DO\(?A?\)? PROPONENTE|PROPOSTA DE (SEGURO|ADESAO)|^\s*PROPOSTA\b/i.test(inicio)) return "proposta";
   if (/^\s*AP[OÓ]LICE\b|DADOS DA AP[OÓ]LICE|emite a presente ap[oó]lice|CERTIFICADO N/i.test(t.slice(0, 4000))) return "apolice";

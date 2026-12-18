@@ -2,19 +2,19 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, FileText, Loader2, Trash2, Upload, XCircle } from "lucide-react";
+import { CheckCircle2, Download, FileText, Loader2, Trash2, Upload, XCircle } from "lucide-react";
 import clsx from "clsx";
 import { TIPOS_DOC } from "@/lib/regras";
 import { alterarDocumento, enviarDocumento, excluirDocumento, type ResultadoEnvio } from "@/app/(app)/documentos/actions";
 
 export type OpcaoSeguro = { id: number; rotulo: string };
-export type DocItem = { id: number; seguro_id: number | null; tipo: string; arquivo_id: number; nome: string; criado_em: string };
+export type DocItem = { id: number; seguro_id: number | null; consorcio_id?: number | null; tipo: string; arquivo_id: number; nome: string; criado_em: string };
 
 /** Envio de documentos: vários arquivos de uma vez (um por requisição), com detecção de proposta/apólice. */
-export function EnviarDocumentos({ clienteId, seguros, seguroFixo }: { clienteId: number; seguros: OpcaoSeguro[]; seguroFixo?: number }) {
+export function EnviarDocumentos({ clienteId, seguros, seguroFixo, consorcioFixo }: { clienteId: number; seguros: OpcaoSeguro[]; seguroFixo?: number; consorcioFixo?: number }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
-  const [tipo, setTipo] = useState("auto");
+  const [tipo, setTipo] = useState(consorcioFixo ? "contrato" : "auto");
   const [seguro, setSeguro] = useState(seguroFixo ? String(seguroFixo) : "");
   const [enviando, setEnviando] = useState<string | null>(null);
   const [resultados, setResultados] = useState<ResultadoEnvio[]>([]);
@@ -40,6 +40,7 @@ export function EnviarDocumentos({ clienteId, seguros, seguroFixo }: { clienteId
       fd.set("cliente_id", String(clienteId));
       fd.set("tipo", tipo);
       if (seguro) fd.set("seguro_id", seguro);
+      if (consorcioFixo) fd.set("consorcio_id", String(consorcioFixo));
       fd.set("arquivo", f);
       try {
         out.push(await enviarDocumento(fd));
@@ -69,7 +70,7 @@ export function EnviarDocumentos({ clienteId, seguros, seguroFixo }: { clienteId
             ))}
           </select>
         </label>
-        {!seguroFixo && (
+        {!seguroFixo && !consorcioFixo && (
           <label className="block">
             <span className="label">Seguro</span>
             <select value={seguro} onChange={(e) => setSeguro(e.target.value)} className="input">
@@ -152,12 +153,15 @@ export function LinhaDocumento({ d, seguros }: { d: DocItem; seguros?: OpcaoSegu
         <span className="truncate text-sm font-medium">{d.nome}</span>
         <span className="shrink-0 text-xs text-safi-muted">{d.criado_em}</span>
       </a>
+      <a href={`/arquivos/${d.arquivo_id}?baixar=1`} className="rounded p-1 text-safi-muted hover:text-safi-navy" aria-label={`Baixar ${d.nome}`} title="Baixar">
+        <Download className="h-4 w-4" />
+      </a>
       <select value={d.tipo} onChange={(e) => salvar(e.target.value, String(d.seguro_id ?? ""))} className="input w-auto py-1 text-xs" aria-label="Tipo do documento">
         {Object.entries(TIPOS_DOC).map(([k, v]) => (
           <option key={k} value={k}>{v}</option>
         ))}
       </select>
-      {seguros && (
+      {seguros && !d.consorcio_id && (
         <select value={d.seguro_id ?? ""} onChange={(e) => salvar(d.tipo, e.target.value)} className="input w-auto max-w-[200px] py-1 text-xs" aria-label="Seguro do documento">
           <option value="">Sem seguro</option>
           {seguros.map((s) => (

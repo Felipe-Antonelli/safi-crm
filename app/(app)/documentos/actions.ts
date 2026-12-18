@@ -27,8 +27,15 @@ export async function enviarDocumento(fd: FormData): Promise<ResultadoEnvio> {
   if (tipo === "auto" || !(tipo in TIPOS_DOC)) tipo = detectarTipo(texto, f.name) ?? "outro";
 
   // seguro: o escolhido; senão, o que tem a vigência citada no PDF; senão, o único ativo do cliente
+  const consorcioId: number | null = Number(fd.get("consorcio_id")) || null;
+  if (consorcioId) {
+    const dono = await q1<{ cliente_id: number }>("SELECT cliente_id FROM consorcios WHERE id = $1", [consorcioId]);
+    if (dono?.cliente_id !== clienteId) return { ok: false, mensagem: "Consórcio não pertence a este cliente." };
+    if (tipo === "proposta" || tipo === "apolice" || tipo === "outro") tipo = detectarTipo(texto, f.name) === "contrato" ? "contrato" : tipo;
+  }
   let seguroId: number | null = Number(fd.get("seguro_id")) || null;
-  if (!seguroId) {
+  if (consorcioId) seguroId = null;
+  else if (!seguroId) {
     const seguros = await q<{ id: number; inicio: string; status: string; apolice: string | null }>(
       "SELECT id, inicio::text AS inicio, status, apolice FROM seguros WHERE cliente_id = $1 ORDER BY inicio DESC",
       [clienteId],
@@ -50,9 +57,10 @@ export async function enviarDocumento(fd: FormData): Promise<ResultadoEnvio> {
     f.size,
     Buffer.from(dados),
   ]);
-  await q("INSERT INTO documentos (cliente_id, seguro_id, tipo, arquivo_id, nome) VALUES ($1,$2,$3,$4,$5)", [
+  await q("INSERT INTO documentos (cliente_id, seguro_id, consorcio_id, tipo, arquivo_id, nome) VALUES ($1,$2,$3,$4,$5,$6)", [
     clienteId,
     seguroId,
+    consorcioId,
     tipo,
     arq!.id,
     f.name.slice(0, 200),
@@ -88,11 +96,12 @@ export async function enviarDocumento(fd: FormData): Promise<ResultadoEnvio> {
   }
   revalidatePath(`/clientes/${clienteId}`);
   if (seguroId) revalidatePath(`/seguros/${seguroId}`);
+  if (consorcioId) revalidatePath(`/consorcios/${consorcioId}`);
   revalidatePath("/clientes");
   revalidatePath("/seguros");
   return {
     ok: true,
-    mensagem: `${f.name}: ${TIPOS_DOC[tipo]}${seguroId ? "" : " (sem seguro vinculado: escolha o seguro na lista)"}${extra}`,
+    mensagem: `${f.name}: ${TIPOS_DOC[tipo]}${seguroId || consorcioId ? "" : " (sem seguro vinculado: escolha o seguro na lista)"}${extra}`,
   };
 }
 
@@ -110,6 +119,7 @@ export async function alterarDocumento(fd: FormData) {
   );
   if (d) revalidatePath(`/clientes/${d.cliente_id}`);
   revalidatePath("/seguros", "layout");
+  revalidatePath("/consorcios", "layout");
 }
 
 export async function excluirDocumento(fd: FormData) {
@@ -120,4 +130,5 @@ export async function excluirDocumento(fd: FormData) {
     revalidatePath(`/clientes/${d.cliente_id}`);
   }
   revalidatePath("/seguros", "layout");
+  revalidatePath("/consorcios", "layout");
 }

@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { q } from "@/lib/db";
 import { data, dinheiro, numero } from "@/lib/format";
 import { Filtro, PageHeader, Vazio } from "@/components/ui";
+import { ImportarContrato } from "@/components/ImportarContrato";
 
 export const metadata = { title: "Consórcios" };
 
@@ -29,6 +30,7 @@ export default async function Consorcios({ searchParams }: { searchParams: Promi
       <PageHeader titulo="Consórcios" sub={`${numero(lista.length)} cota(s) · ${dinheiro(totalCartas)} em cartas`}>
         <Link href="/consorcios/novo" className="btn-primary"><Plus className="h-4 w-4" /> Novo consórcio</Link>
       </PageHeader>
+      <ImportarContrato />
       <div className="mb-4 flex flex-wrap gap-2">
         {(Object.keys(VISOES) as Visao[]).map((x) => (
           <Filtro key={x} href={x === "ativos" ? "/consorcios" : `/consorcios?v=${x}`} ativo={visao === x}>{VISOES[x]}</Filtro>

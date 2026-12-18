@@ -143,6 +143,7 @@ CREATE TABLE IF NOT EXISTS documentos (
 );
 CREATE INDEX IF NOT EXISTS documentos_cliente_idx ON documentos (cliente_id);
 CREATE INDEX IF NOT EXISTS documentos_seguro_idx ON documentos (seguro_id);
+ALTER TABLE documentos ADD COLUMN IF NOT EXISTS consorcio_id INTEGER REFERENCES consorcios(id) ON DELETE CASCADE;
 CREATE TABLE IF NOT EXISTS migracoes (nome TEXT PRIMARY KEY, feita_em TIMESTAMPTZ NOT NULL DEFAULT now());
 UPDATE cotacoes SET status = 'nova' WHERE status = 'cotando';
 UPDATE parceiros SET comissao_padrao = 3.5 WHERE nome ILIKE '%servopa%' AND comissao_padrao IS NULL;

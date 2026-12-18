@@ -250,12 +250,20 @@ export default async function ClienteDetalhe({ params }: { params: Promise<{ id:
               <EnviarDocumentos clienteId={id} seguros={opcoesSeguro} />
               {docs.length > 0 && (
                 <div className="mt-5 space-y-4">
-                  {[...opcoesSeguro.filter((o) => docsDe(o.id).length), ...(docs.some((d) => !d.seguro_id) ? [{ id: 0, rotulo: "Sem seguro vinculado" }] : [])].map((o) => (
-                    <div key={o.id}>
+                  {[
+                    ...opcoesSeguro.filter((o) => docsDe(o.id).length).map((o) => ({ chave: `s${o.id}`, rotulo: o.rotulo, f: (d: (typeof docs)[number]) => d.seguro_id === o.id })),
+                    ...consorcios
+                      .filter((k) => docs.some((d) => d.consorcio_id === k.id))
+                      .map((k) => ({ chave: `k${k.id}`, rotulo: `Consórcio ${k.tipo} · ${k.parceiro ?? ""} · grupo ${k.grupo ?? "—"} cota ${k.cota ?? "—"}`, f: (d: (typeof docs)[number]) => d.consorcio_id === k.id })),
+                    ...(docs.some((d) => !d.seguro_id && !d.consorcio_id)
+                      ? [{ chave: "sem", rotulo: "Sem seguro vinculado", f: (d: (typeof docs)[number]) => !d.seguro_id && !d.consorcio_id }]
+                      : []),
+                  ].map((o) => (
+                    <div key={o.chave}>
                       <p className="text-xs font-semibold uppercase tracking-wide text-safi-muted">{o.rotulo}</p>
                       <ul className="divide-y divide-safi-line">
                         {docs
-                          .filter((d) => (o.id ? d.seguro_id === o.id : !d.seguro_id))
+                          .filter(o.f)
                           .map((d) => (
                             <LinhaDocumento key={d.id} d={d} seguros={opcoesSeguro} />
                           ))}

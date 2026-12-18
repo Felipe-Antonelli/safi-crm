@@ -221,5 +221,5 @@ export function resumoExtras(ramo: string, dados: Record<string, string> | null 
 }
 
 /** Documentos do seguro. Um seguro está "em dia" quando tem proposta e apólice. */
-export const TIPOS_DOC = { proposta: "Proposta", apolice: "Apólice", endosso: "Endosso", boleto: "Boleto / fatura", outro: "Outro" } as const;
+export const TIPOS_DOC = { proposta: "Proposta", apolice: "Apólice", contrato: "Contrato de consórcio", endosso: "Endosso", boleto: "Boleto / fatura", outro: "Outro" } as const;
 export type TipoDoc = keyof typeof TIPOS_DOC;
