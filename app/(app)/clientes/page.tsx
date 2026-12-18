@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LinhaLink } from "@/components/LinhaLink";
 import { Plus, Search } from "lucide-react";
 import { q } from "@/lib/db";
 import { data, soDigitos } from "@/lib/format";
@@ -68,7 +69,7 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
             </thead>
             <tbody>
               {clientes.map((c) => (
-                <tr key={c.id} className="tr">
+                <LinhaLink key={c.id} href={`/clientes/${c.id}`} className="tr">
                   <td className="td">
                     <Link href={`/clientes/${c.id}`} className="font-semibold hover:text-safi-orangeDark">
                       {c.nome}
@@ -86,7 +87,7 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
                       {!c.ramos?.length && !c.consorcios && <span className="text-xs text-safi-muted">—</span>}
                     </div>
                   </td>
-                </tr>
+                </LinhaLink>
               ))}
             </tbody>
           </table>

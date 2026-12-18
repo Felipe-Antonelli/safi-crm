@@ -11,6 +11,7 @@ type Linha = Record<string, unknown>;
 type Executor = {
   query: <T = Linha>(sql: string, params?: unknown[]) => Promise<T[]>;
   exec: (sql: string) => Promise<void>;
+  schema?: (sql: string) => Promise<void>;
 };
 
 const SCHEMA = `
@@ -191,8 +192,15 @@ async function criarExecutor(): Promise<Executor> {
   const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   if (url) {
     const postgres = (await import("postgres")).default;
-    const sql = postgres(url, { max: 5, prepare: false, idle_timeout: 20 });
+    const sql = postgres(url, { max: 5, prepare: false, idle_timeout: 20, onnotice: () => {} });
     return {
+      // o schema roda com trava: duas instâncias subindo juntas não brigam (evita "deadlock detected")
+      schema: async (q: string) => {
+        await sql.begin(async (tx) => {
+          await tx.unsafe("SELECT pg_advisory_xact_lock(724501)");
+          await tx.unsafe(q);
+        });
+      },
       query: async <T,>(q: string, params: unknown[] = []) =>
         (await sql.unsafe(q, params as never[])) as unknown as T[],
       exec: async (q: string) => {
@@ -212,7 +220,7 @@ async function criarExecutor(): Promise<Executor> {
 
 async function iniciar(): Promise<Executor> {
   const ex = await criarExecutor();
-  await ex.exec(SCHEMA);
+  await (ex.schema ?? ex.exec)(SCHEMA);
   const [{ total }] = await ex.query<{ total: number }>("SELECT count(*)::int AS total FROM parceiros");
   if (total === 0) {
     for (const [nome, tipo] of PARCEIROS_INICIAIS) {
