@@ -1,6 +1,6 @@
 import "server-only";
 import { q } from "./db";
-import { FORMAS_PAGAMENTO, cronogramaComissao, round2 } from "./regras";
+import { FORMAS_PAGAMENTO, cronogramaComissao, cronogramaConsorcio, round2 } from "./regras";
 import { somarMeses } from "./format";
 
 /** Uma comissão que deve cair num mês (um seguro, uma parcela de boleto ou um consórcio). */
@@ -40,7 +40,7 @@ export async function itensPeriodo(deMes: string, ateMes: string): Promise<ItemF
               k.valor_carta::text AS valor_carta, k.comissao_pct::text AS comissao_pct, k.status
          FROM consorcios k JOIN clientes c ON c.id = k.cliente_id LEFT JOIN parceiros p ON p.id = k.parceiro_id
         WHERE k.adesao >= $1 AND k.adesao < $2`,
-      [`${deMes}-01`, fim],
+      [`${somarMeses(deMes, -12)}-01`, fim],
     ),
     q<{ tipo: string; ref_id: number; mes: string; valor: string; recebido_em: string }>(
       `SELECT tipo, ref_id, mes, valor::text AS valor, recebido_em::text AS recebido_em FROM recebimentos WHERE mes >= $1 AND mes <= $2`,
@@ -69,15 +69,18 @@ export async function itensPeriodo(deMes: string, ateMes: string): Promise<ItemF
     });
   }
   for (const k of consorcios) {
-    const mes = k.adesao.slice(0, 7);
-    const recebido = rec.get(`consorcio:${k.id}:${mes}`) ?? null;
-    if (k.status === "cancelado" && !recebido) continue;
-    const previsto = round2((Number(k.valor_carta) * Number(k.comissao_pct)) / 100);
-    if (previsto <= 0 && !recebido) continue;
-    out.push({
-      tipo: "consorcio", refId: k.id, mes, clienteId: k.cliente_id, cliente: k.cliente, produto: `Consórcio ${k.tipo}`, detalhe: null,
-      parceiro: k.parceiro, como: "Adesão", previsto, recebido,
-    });
+    const crono = cronogramaConsorcio(k);
+    for (const c of crono) {
+      if (c.mes < deMes || c.mes > ateMes) continue;
+      const recebido = rec.get(`consorcio:${k.id}:${c.mes}`) ?? null;
+      if (k.status === "cancelado" && !recebido) continue;
+      if (c.valor <= 0 && !recebido) continue;
+      out.push({
+        tipo: "consorcio", refId: k.id, mes: c.mes, clienteId: k.cliente_id, cliente: k.cliente, produto: `Consórcio ${k.tipo}`,
+        detalhe: `carta ${new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(k.valor_carta))}`,
+        parceiro: k.parceiro, como: `Parcela ${c.parcela} da cota (${String(c.pct).replace(".", ",")}%)`, previsto: c.valor, recebido,
+      });
+    }
   }
   return out.sort((a, b) => a.mes.localeCompare(b.mes) || a.cliente.localeCompare(b.cliente, "pt-BR"));
 }

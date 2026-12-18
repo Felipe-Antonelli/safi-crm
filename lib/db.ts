@@ -133,6 +133,7 @@ CREATE TABLE IF NOT EXISTS recebimentos (
 CREATE INDEX IF NOT EXISTS recebimentos_mes_idx ON recebimentos (mes);
 CREATE TABLE IF NOT EXISTS migracoes (nome TEXT PRIMARY KEY, feita_em TIMESTAMPTZ NOT NULL DEFAULT now());
 UPDATE cotacoes SET status = 'nova' WHERE status = 'cotando';
+UPDATE parceiros SET comissao_padrao = 3.5 WHERE nome ILIKE '%servopa%' AND comissao_padrao IS NULL;
 UPDATE cotacoes SET detalhes = (detalhes #>> '{}')::jsonb WHERE jsonb_typeof(detalhes) = 'string';
 
 CREATE TABLE IF NOT EXISTS cotacao_historico (

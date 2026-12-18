@@ -51,6 +51,31 @@ export function cronogramaComissao(s: {
 
 export const round2 = (v: number) => Math.round(v * 100) / 100;
 
+/**
+ * Comissão de consórcio (tabela Servopa, 3,5% da carta), paga de forma fracionada conforme
+ * o consorciado paga as parcelas da cota. Chave = nº da parcela da cota; valor = % da carta.
+ * Parcela 1 cai no mês da adesão, parcela N cai N-1 meses depois.
+ */
+export const TABELA_CONSORCIO = {
+  imovel: { 1: 0.5, 2: 0.5, 4: 0.5, 5: 0.5, 6: 0.5, 7: 0.5, 12: 0.5 },
+  movel: { 1: 1, 3: 1, 5: 1, 10: 0.5 },
+} as const;
+export const COMISSAO_CONSORCIO_PADRAO = 3.5;
+
+export function cronogramaConsorcio(k: { adesao: string; tipo: string; valor_carta: number | string; comissao_pct: number | string }) {
+  const tabela = k.tipo === "Imóvel" ? TABELA_CONSORCIO.imovel : TABELA_CONSORCIO.movel;
+  const pct = Number(k.comissao_pct) || 0;
+  const carta = Number(k.valor_carta) || 0;
+  const mes0 = k.adesao.slice(0, 7);
+  const entradas = Object.entries(tabela).map(([n, p]) => ({ parcela: Number(n), pct: (p * pct) / COMISSAO_CONSORCIO_PADRAO }));
+  const out = entradas.map((e) => ({ mes: somarMeses(mes0, e.parcela - 1), parcela: e.parcela, pct: round2(e.pct), valor: round2((carta * e.pct) / 100) }));
+  // ajusta centavos na última para fechar o total exato
+  const total = round2((carta * pct) / 100);
+  const soma = out.reduce((t, x) => t + x.valor, 0);
+  if (out.length) out[out.length - 1].valor = round2(out[out.length - 1].valor + total - soma);
+  return out;
+}
+
 const temValorFixo = (v: unknown) => v !== null && v !== undefined && v !== "" && !Number.isNaN(Number(v));
 
 /** Comissão total do seguro: valor fixo (R$) quando informado; senão prêmio × %. */

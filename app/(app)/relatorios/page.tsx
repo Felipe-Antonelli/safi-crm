@@ -32,8 +32,9 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
       caixa: a.caixa + m.caixa,
       cartas: a.cartas + m.cartas,
       comissaoConsorcio: a.comissaoConsorcio + m.comissaoConsorcio,
+      caixaConsorcio: a.caixaConsorcio + m.caixaConsorcio,
     }),
-    { apolices: 0, premios: 0, comissao: 0, caixa: 0, cartas: 0, comissaoConsorcio: 0 },
+    { apolices: 0, premios: 0, comissao: 0, caixa: 0, cartas: 0, comissaoConsorcio: 0, caixaConsorcio: 0 },
   );
   const maxPremio = Math.max(1, ...meses.map((m) => m.premios));
   const proximos = await resumoMensal(somarMeses(mesAtual, 1), somarMeses(mesAtual, 3));
@@ -50,17 +51,17 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
         <Kpi rotulo={`Prêmios (${n} meses)`} valor={dinheiro(t.premios)} detalhe={`${numero(t.apolices)} apólices`} />
         <Kpi rotulo="Comissão seguros" valor={dinheiro(t.comissao)} detalhe={`entrou no caixa: ${dinheiro(t.caixa)}`} destaque />
         <Kpi rotulo="Cartas de consórcio" valor={dinheiro(t.cartas)} />
-        <Kpi rotulo="Comissão consórcios" valor={dinheiro(t.comissaoConsorcio)} />
+        <Kpi rotulo="Comissão consórcios" valor={dinheiro(t.comissaoConsorcio)} detalhe="vendida no período (entra fracionada)" />
       </div>
 
       <section className="card mt-5">
         <div className="card-head"><h2 className="card-title">Comissão que entra no caixa por mês</h2></div>
-        <GraficoBarras atual={mesAtual} dados={meses.map((m) => ({ mes: m.mes, valor: m.caixa + m.comissaoConsorcio, detalhe: `gerada no mês: ${dinheiro(m.comissao + m.comissaoConsorcio)}` }))} />
+        <GraficoBarras atual={mesAtual} dados={meses.map((m) => ({ mes: m.mes, valor: m.caixa + m.caixaConsorcio, detalhe: `gerada no mês: ${dinheiro(m.comissao + m.comissaoConsorcio)}` }))} />
         <p className="border-t border-safi-line px-5 py-3 text-xs text-safi-muted">
-          Cartão de crédito e à vista: 100% da comissão no mês da venda. Boleto ou débito parcelado: a comissão entra em parcelas, mês a mês, conforme o cliente paga.
+          Cartão de crédito e à vista: 100% da comissão no mês da venda. Boleto ou débito parcelado: a comissão entra em parcelas, mês a mês, conforme o cliente paga. Consórcio: 3,5% da carta, fracionado pelas parcelas da cota (imóvel: parcelas 1, 2, 4, 5, 6, 7 e 12 com 0,5%; veículo: parcelas 1, 3 e 5 com 1% e 10 com 0,5%).
           {" "}Previsão dos próximos meses (parcelas já vendidas):{" "}
           {proximos.map((m) => (
-            <strong key={m.mes} className="mr-2 text-safi-navy">{mesCurto(m.mes)} {dinheiro(m.caixa)}</strong>
+            <strong key={m.mes} className="mr-2 text-safi-navy">{mesCurto(m.mes)} {dinheiro(m.caixa + m.caixaConsorcio)}</strong>
           ))}
         </p>
       </section>
@@ -77,7 +78,7 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
               <th className="th text-right">Comissão gerada</th>
               <th className="th text-right">Entrou no caixa</th>
               <th className="th text-right">Consórcios</th>
-              <th className="th text-right">Com. consórcio</th>
+              <th className="th text-right">Com. consórcio (caixa)</th>
               <th className="th text-right">Total no caixa</th>
             </tr>
           </thead>
@@ -95,8 +96,8 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
                 <td className="td text-right">{dinheiro(m.comissao)}</td>
                 <td className="td text-right">{dinheiro(m.caixa)}</td>
                 <td className="td text-right">{dinheiro(m.cartas)}</td>
-                <td className="td text-right">{dinheiro(m.comissaoConsorcio)}</td>
-                <td className="td text-right font-semibold">{dinheiro(m.caixa + m.comissaoConsorcio)}</td>
+                <td className="td text-right">{dinheiro(m.caixaConsorcio)}</td>
+                <td className="td text-right font-semibold">{dinheiro(m.caixa + m.caixaConsorcio)}</td>
               </tr>
             ))}
           </tbody>

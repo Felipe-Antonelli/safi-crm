@@ -51,7 +51,7 @@ export default async function Inicio() {
         <Kpi rotulo="Seguros ativos" valor={numero(k.seguros)} href="/seguros" />
         <Kpi rotulo="Consórcios" valor={numero(k.consorcios)} href="/consorcios" />
         <Kpi rotulo="Vendido no mês" valor={dinheiro(m.premios)} detalhe={`${m.apolices} apólice(s)`} destaque href="/relatorios" />
-        <Kpi rotulo="Comissão a receber no mês" valor={dinheiro(m.caixa + m.comissaoConsorcio)} detalhe="cartão + parcelas de boleto · marcar o que caiu" href="/fechamento" />
+        <Kpi rotulo="Comissão a receber no mês" valor={dinheiro(m.caixa + m.caixaConsorcio)} detalhe="seguros + parcelas de consórcio · marcar o que caiu" href="/fechamento" />
         <Kpi rotulo="Cotações abertas" valor={numero(k.cotacoes)} href="/cotacoes" />
       </div>
 

@@ -6,8 +6,8 @@ import { FormAcao } from "./FormAcao";
 import { SubmitButton } from "./SubmitButton";
 import { Campo } from "./ui";
 import { salvarConsorcio } from "@/app/(app)/consorcios/actions";
-import { TIPOS_CONSORCIO } from "@/lib/regras";
-import { dinheiro } from "@/lib/format";
+import { COMISSAO_CONSORCIO_PADRAO, TIPOS_CONSORCIO, cronogramaConsorcio } from "@/lib/regras";
+import { dinheiro, hojeISO, mesCurto } from "@/lib/format";
 import { paraNumero } from "@/lib/form";
 
 export type ConsorcioDados = {
@@ -32,9 +32,12 @@ const fmt = (v: string | number | null | undefined) => (v == null || v === "" ? 
 
 export function ConsorcioForm({ k = {}, clientes, parceiros }: { k?: ConsorcioDados; clientes: Opcao[]; parceiros: Opcao[] }) {
   const [carta, setCarta] = useState(fmt(k.valor_carta));
-  const [pct, setPct] = useState(fmt(k.comissao_pct));
+  const [pct, setPct] = useState(k.id ? fmt(k.comissao_pct) : fmt(k.comissao_pct ?? COMISSAO_CONSORCIO_PADRAO));
+  const [tipo, setTipo] = useState(k.tipo ?? "Imóvel");
+  const [adesao, setAdesao] = useState(k.adesao ?? "");
   const [status, setStatus] = useState(k.status ?? "ativo");
   const comissao = ((paraNumero(carta) ?? 0) * (paraNumero(pct) ?? 0)) / 100;
+  const crono = comissao > 0 ? cronogramaConsorcio({ adesao: adesao || hojeISO(), tipo, valor_carta: paraNumero(carta) ?? 0, comissao_pct: paraNumero(pct) ?? 0 }) : [];
 
   return (
     <FormAcao acao={salvarConsorcio} className="card p-5 sm:p-6">
@@ -50,7 +53,7 @@ export function ConsorcioForm({ k = {}, clientes, parceiros }: { k?: ConsorcioDa
           </select>
         </Campo>
         <Campo rotulo="Tipo *">
-          <select name="tipo" defaultValue={k.tipo ?? "Imóvel"} className="input">
+          <select name="tipo" value={tipo} onChange={(e) => setTipo(e.target.value)} className="input">
             {TIPOS_CONSORCIO.map((t) => (
               <option key={t}>{t}</option>
             ))}
@@ -91,7 +94,7 @@ export function ConsorcioForm({ k = {}, clientes, parceiros }: { k?: ConsorcioDa
           <input name="comissao_pct" inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value)} className="input" />
         </Campo>
         <Campo rotulo="Data de adesão *">
-          <input name="adesao" type="date" required defaultValue={k.adesao ?? ""} className="input" />
+          <input name="adesao" type="date" required value={adesao} onChange={(e) => setAdesao(e.target.value)} className="input" />
         </Campo>
         <Campo rotulo="Situação">
           <select name="status" value={status} onChange={(e) => setStatus(e.target.value)} className="input">
@@ -110,9 +113,21 @@ export function ConsorcioForm({ k = {}, clientes, parceiros }: { k?: ConsorcioDa
         </Campo>
       </div>
       {comissao > 0 && (
-        <p className="mt-5 rounded-xl bg-safi-orangeLight p-4 text-sm">
-          Comissão estimada: <strong>{dinheiro(comissao)}</strong>
-        </p>
+        <div className="mt-5 rounded-xl bg-safi-orangeLight p-4 text-sm">
+          <p>
+            Comissão total: <strong>{dinheiro(comissao)}</strong>{" "}
+            <span className="text-safi-muted">
+              — paga fracionada conforme o cliente paga as parcelas da cota ({tipo === "Imóvel" ? "tabela de imóveis" : "tabela de bens móveis"}):
+            </span>
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {crono.map((c) => (
+              <span key={c.parcela} className="chip bg-white">
+                {c.parcela}ª parcela{adesao ? ` · ${mesCurto(c.mes)}` : ""} · {String(c.pct).replace(".", ",")}% · {dinheiro(c.valor)}
+              </span>
+            ))}
+          </div>
+        </div>
       )}
       <div className="mt-6 flex gap-2">
         <SubmitButton>Salvar consórcio</SubmitButton>

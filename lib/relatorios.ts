@@ -1,6 +1,6 @@
 import "server-only";
 import { q } from "./db";
-import { SQL_COMISSAO, comissaoSeguro, cronogramaComissao, round2 } from "./regras";
+import { SQL_COMISSAO, comissaoSeguro, cronogramaComissao, cronogramaConsorcio, round2 } from "./regras";
 import { somarMeses } from "./format";
 
 export type Mes = {
@@ -11,7 +11,8 @@ export type Mes = {
   caixa: number; // comissão que entra no mês (cartão 100% no mês; boleto parcelado mês a mês)
   consorcios: number;
   cartas: number;
-  comissaoConsorcio: number;
+  comissaoConsorcio: number; // competência: comissão total dos consórcios vendidos no mês
+  caixaConsorcio: number; // comissão de consórcio que entra no mês (fracionada pela tabela)
 };
 
 /** Meses de `inicio` (AAAA-MM) até `fim` (AAAA-MM), inclusive. */
@@ -24,7 +25,7 @@ export function mesesEntre(inicio: string, fim: string) {
 export async function resumoMensal(deMes: string, ateMes: string): Promise<Mes[]> {
   const meses = mesesEntre(deMes, ateMes);
   const mapa = new Map<string, Mes>(
-    meses.map((m) => [m, { mes: m, apolices: 0, premios: 0, comissao: 0, caixa: 0, consorcios: 0, cartas: 0, comissaoConsorcio: 0 }]),
+    meses.map((m) => [m, { mes: m, apolices: 0, premios: 0, comissao: 0, caixa: 0, consorcios: 0, cartas: 0, comissaoConsorcio: 0, caixaConsorcio: 0 }]),
   );
   const inicioPeriodo = `${deMes}-01`;
   const fimPeriodo = `${somarMeses(ateMes, 1)}-01`;
@@ -51,22 +52,27 @@ export async function resumoMensal(deMes: string, ateMes: string): Promise<Mes[]
     }
   }
 
-  const consorcios = await q<{ adesao: string; valor_carta: string; comissao_pct: string }>(
-    `SELECT adesao::text AS adesao, valor_carta::text AS valor_carta, comissao_pct::text AS comissao_pct
+  const consorcios = await q<{ adesao: string; tipo: string; valor_carta: string; comissao_pct: string }>(
+    `SELECT adesao::text AS adesao, tipo, valor_carta::text AS valor_carta, comissao_pct::text AS comissao_pct
        FROM consorcios WHERE adesao >= $1 AND adesao < $2 AND status <> 'cancelado'`,
-    [inicioPeriodo, fimPeriodo],
+    [`${somarMeses(deMes, -12)}-01`, fimPeriodo],
   );
   for (const k of consorcios) {
     const m = mapa.get(k.adesao.slice(0, 7));
-    if (!m) continue;
-    m.consorcios += 1;
-    m.cartas += Number(k.valor_carta);
-    m.comissaoConsorcio += (Number(k.valor_carta) * Number(k.comissao_pct)) / 100;
+    if (m && k.adesao >= inicioPeriodo) {
+      m.consorcios += 1;
+      m.cartas += Number(k.valor_carta);
+      m.comissaoConsorcio += (Number(k.valor_carta) * Number(k.comissao_pct)) / 100;
+    }
+    for (const c of cronogramaConsorcio(k)) {
+      const mc = mapa.get(c.mes);
+      if (mc) mc.caixaConsorcio += c.valor;
+    }
   }
 
   return meses.map((m) => {
     const x = mapa.get(m)!;
-    return { ...x, premios: round2(x.premios), comissao: round2(x.comissao), caixa: round2(x.caixa), cartas: round2(x.cartas), comissaoConsorcio: round2(x.comissaoConsorcio) };
+    return { ...x, premios: round2(x.premios), comissao: round2(x.comissao), caixa: round2(x.caixa), cartas: round2(x.cartas), comissaoConsorcio: round2(x.comissaoConsorcio), caixaConsorcio: round2(x.caixaConsorcio) };
   });
 }
 
