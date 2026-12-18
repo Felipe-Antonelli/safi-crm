@@ -119,6 +119,18 @@ ALTER TABLE cotacoes ADD COLUMN IF NOT EXISTS detalhes JSONB;
 ALTER TABLE seguros ADD COLUMN IF NOT EXISTS dados JSONB;
 ALTER TABLE seguros ADD COLUMN IF NOT EXISTS comissao_valor NUMERIC(12,2);
 ALTER TABLE parceiros ADD COLUMN IF NOT EXISTS ramos TEXT[];
+CREATE TABLE IF NOT EXISTS recebimentos (
+  id SERIAL PRIMARY KEY,
+  tipo TEXT NOT NULL,
+  ref_id INTEGER NOT NULL,
+  mes TEXT NOT NULL,
+  previsto NUMERIC(12,2) NOT NULL DEFAULT 0,
+  valor NUMERIC(12,2) NOT NULL DEFAULT 0,
+  recebido_em DATE NOT NULL DEFAULT CURRENT_DATE,
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (tipo, ref_id, mes)
+);
+CREATE INDEX IF NOT EXISTS recebimentos_mes_idx ON recebimentos (mes);
 CREATE TABLE IF NOT EXISTS migracoes (nome TEXT PRIMARY KEY, feita_em TIMESTAMPTZ NOT NULL DEFAULT now());
 UPDATE cotacoes SET status = 'nova' WHERE status = 'cotando';
 UPDATE cotacoes SET detalhes = (detalhes #>> '{}')::jsonb WHERE jsonb_typeof(detalhes) = 'string';

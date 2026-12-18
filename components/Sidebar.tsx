@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  Home, Users, ShieldCheck, KeyRound, ClipboardList, Bell, BarChart3, Building2, Upload, Settings, Menu, X, LogOut,
+  Home, Users, ShieldCheck, KeyRound, ClipboardList, Bell, BarChart3, Building2, Upload, Settings, ListChecks, Menu, X, LogOut,
 } from "lucide-react";
 import { sair } from "@/app/login/actions";
 import clsx from "clsx";
@@ -16,6 +16,7 @@ const ITENS = [
   { href: "/consorcios", rotulo: "Consórcios", icone: KeyRound },
   { href: "/cotacoes", rotulo: "Cotações", icone: ClipboardList },
   { href: "/lembretes", rotulo: "Lembretes", icone: Bell },
+  { href: "/fechamento", rotulo: "Fechamento mensal", icone: ListChecks },
   { href: "/relatorios", rotulo: "Relatórios", icone: BarChart3 },
   { href: "/seguradoras", rotulo: "Seguradoras", icone: Building2 },
 ];
