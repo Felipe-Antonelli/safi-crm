@@ -21,6 +21,7 @@ export type ConsorcioDados = {
   prazo_meses?: number | null;
   parcela?: string | number | null;
   comissao_pct?: string | number;
+  flex_pct?: string | number | null;
   adesao?: string;
   status?: string;
   contemplado_em?: string | null;
@@ -57,8 +58,21 @@ export function ConsorcioForm({
   const [tipo, setTipo] = useState(k.tipo ?? "Imóvel");
   const [adesao, setAdesao] = useState(k.adesao ?? "");
   const [status, setStatus] = useState(k.status ?? "ativo");
+  const [flex, setFlex] = useState(String(Number(k.flex_pct ?? 0)));
+  const [contemplado, setContemplado] = useState(k.contemplado_em ?? "");
   const comissao = ((paraNumero(carta) ?? 0) * (paraNumero(pct) ?? 0)) / 100;
-  const crono = comissao > 0 ? cronogramaConsorcio({ adesao: adesao || hojeISO(), tipo, valor_carta: paraNumero(carta) ?? 0, comissao_pct: paraNumero(pct) ?? 0 }) : [];
+  const crono =
+    comissao > 0
+      ? cronogramaConsorcio({
+          adesao: adesao || hojeISO(),
+          tipo,
+          valor_carta: paraNumero(carta) ?? 0,
+          comissao_pct: paraNumero(pct) ?? 0,
+          flex_pct: Number(flex) || 0,
+          contemplado_em: status === "contemplado" && contemplado ? contemplado : null,
+        })
+      : [];
+  const naContemplacao = crono.find((c) => c.contemplacao);
 
   return (
     <FormAcao acao={salvarConsorcio} className="card p-5 sm:p-6">
@@ -142,6 +156,15 @@ export function ConsorcioForm({
         <Campo rotulo="Comissão (%)">
           <input name="comissao_pct" inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value)} className="input" />
         </Campo>
+        <Campo rotulo="Parcela flex (reduzida)">
+          <select name="flex_pct" value={flex} onChange={(e) => setFlex(e.target.value)} className="input">
+            <option value="0">Não (parcela cheia)</option>
+            {[30, 50, 70].map((f) => (
+              <option key={f} value={f}>Flex {f}%: {f}% da comissão só na contemplação</option>
+            ))}
+            {!["0", "30", "50", "70"].includes(flex) && <option value={flex}>Flex {flex}%</option>}
+          </select>
+        </Campo>
         <Campo rotulo="Data de adesão *">
           <input name="adesao" type="date" required value={adesao} onChange={(e) => setAdesao(e.target.value)} className="input" />
         </Campo>
@@ -154,7 +177,7 @@ export function ConsorcioForm({
         </Campo>
         {status === "contemplado" && (
           <Campo rotulo="Contemplado em">
-            <input name="contemplado_em" type="date" defaultValue={k.contemplado_em ?? ""} className="input" />
+            <input name="contemplado_em" type="date" value={contemplado} onChange={(e) => setContemplado(e.target.value)} className="input" />
           </Campo>
         )}
         <Campo rotulo="Observações" className="sm:col-span-2 lg:col-span-3">
@@ -166,15 +189,22 @@ export function ConsorcioForm({
           <p>
             Comissão total: <strong>{dinheiro(comissao)}</strong>{" "}
             <span className="text-safi-muted">
-              — paga fracionada conforme o cliente paga as parcelas da cota ({tipo === "Imóvel" ? "tabela de imóveis" : "tabela de bens móveis"}):
+              — {naContemplacao ? `${dinheiro(comissao - naContemplacao.valor)} agora, ` : ""}paga fracionada conforme o cliente paga as parcelas da cota (
+              {tipo === "Imóvel" ? "tabela de imóveis" : "tabela de bens móveis"}){naContemplacao ? ` e ${dinheiro(naContemplacao.valor)} na contemplação (flex ${flex}%)` : ""}:
             </span>
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {crono.map((c) => (
-              <span key={c.parcela} className="chip bg-white">
-                {c.parcela}ª parcela{adesao ? ` · ${mesCurto(c.mes)}` : ""} · {String(c.pct).replace(".", ",")}% · {dinheiro(c.valor)}
-              </span>
-            ))}
+            {crono.map((c) =>
+              c.contemplacao ? (
+                <span key="contemplacao" className="chip border-safi-orange bg-white font-semibold">
+                  Na contemplação{c.mes ? ` · ${mesCurto(c.mes)}` : " (quando for contemplado)"} · {String(c.pct).replace(".", ",")}% · {dinheiro(c.valor)}
+                </span>
+              ) : (
+                <span key={c.parcela} className="chip bg-white">
+                  {c.parcela}ª parcela{adesao && c.mes ? ` · ${mesCurto(c.mes)}` : ""} · {String(c.pct).replace(".", ",")}% · {dinheiro(c.valor)}
+                </span>
+              ),
+            )}
           </div>
         </div>
       )}

@@ -111,7 +111,7 @@ export default async function Fechamento({ searchParams }: { searchParams: Promi
         ) : (
           <ul>
             {pendentes.map((i) => (
-              <LinhaPendente key={`${i.tipo}-${i.refId}`} i={i} hoje={hoje} />
+              <LinhaPendente key={`${i.recTipo}-${i.refId}`} i={i} hoje={hoje} />
             ))}
           </ul>
         )}
@@ -122,7 +122,7 @@ export default async function Fechamento({ searchParams }: { searchParams: Promi
           <h2 className="border-b border-safi-line px-5 py-4 font-bold">Já caiu ({caidos.length})</h2>
           <ul>
             {caidos.map((i) => (
-              <li key={`${i.tipo}-${i.refId}`} className="flex items-center gap-3 border-t border-safi-line px-5 py-3 first:border-t-0">
+              <li key={`${i.recTipo}-${i.refId}`} className="flex items-center gap-3 border-t border-safi-line px-5 py-3 first:border-t-0">
                 <form action={desmarcarRecebido} className="shrink-0">
                   <Chave i={i} />
                   <button
@@ -198,7 +198,7 @@ export default async function Fechamento({ searchParams }: { searchParams: Promi
 function Chave({ i }: { i: ItemFechamento }) {
   return (
     <>
-      <input type="hidden" name="tipo" value={i.tipo} />
+      <input type="hidden" name="tipo" value={i.recTipo} />
       <input type="hidden" name="ref_id" value={i.refId} />
       <input type="hidden" name="mes" value={i.mes} />
       <input type="hidden" name="previsto" value={i.previsto} />

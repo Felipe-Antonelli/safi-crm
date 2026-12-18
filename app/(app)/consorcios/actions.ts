@@ -91,17 +91,18 @@ export async function salvarConsorcio(_: EstadoAcao, fd: FormData): Promise<Esta
       status,
       status === "contemplado" ? dataISO(fd, "contemplado_em") : null,
       txt(fd, "observacoes"),
+      Math.min(100, Math.max(0, valor(fd, "flex_pct") ?? 0)),
     ];
     if (id) {
       await q(
         `UPDATE consorcios SET cliente_id=$1, parceiro_id=$2, tipo=$3, grupo=$4, cota=$5, valor_carta=$6, prazo_meses=$7, parcela=$8,
-                comissao_pct=$9, adesao=$10, status=$11, contemplado_em=$12, observacoes=$13 WHERE id=$14`,
+                comissao_pct=$9, adesao=$10, status=$11, contemplado_em=$12, observacoes=$13, flex_pct=$14 WHERE id=$15`,
         [...campos, id],
       );
     } else {
       const novo = await q1<{ id: number }>(
-        `INSERT INTO consorcios (cliente_id, parceiro_id, tipo, grupo, cota, valor_carta, prazo_meses, parcela, comissao_pct, adesao, status, contemplado_em, observacoes)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+        `INSERT INTO consorcios (cliente_id, parceiro_id, tipo, grupo, cota, valor_carta, prazo_meses, parcela, comissao_pct, adesao, status, contemplado_em, observacoes, flex_pct)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
         campos,
       );
       id = novo!.id;

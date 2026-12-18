@@ -14,7 +14,7 @@ export default async function EditarConsorcio({ params }: { params: Promise<{ id
   const { id } = await params;
   const k = await q1<ConsorcioDados & { cliente: string }>(
     `SELECT k.id, k.cliente_id, c.nome AS cliente, k.parceiro_id, k.tipo, k.grupo, k.cota, k.valor_carta::text AS valor_carta, k.prazo_meses,
-            k.parcela::text AS parcela, k.comissao_pct::text AS comissao_pct, k.adesao::text AS adesao, k.status,
+            k.parcela::text AS parcela, k.comissao_pct::text AS comissao_pct, k.flex_pct::text AS flex_pct, k.adesao::text AS adesao, k.status,
             k.contemplado_em::text AS contemplado_em, k.observacoes
        FROM consorcios k JOIN clientes c ON c.id = k.cliente_id WHERE k.id = $1`,
     [Number(id)],

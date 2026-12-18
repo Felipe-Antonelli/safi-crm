@@ -13,7 +13,7 @@ function chave(fd: FormData) {
   const tipo = String(fd.get("tipo"));
   const refId = Number(fd.get("ref_id"));
   const mes = String(fd.get("mes"));
-  if (!["seguro", "consorcio"].includes(tipo) || !refId || !MES.test(mes)) throw new Error("Item inválido.");
+  if (!["seguro", "consorcio", "consorcio_flex"].includes(tipo) || !refId || !MES.test(mes)) throw new Error("Item inválido.");
   return { tipo, refId, mes };
 }
 
@@ -49,7 +49,7 @@ export async function marcarTodos(fd: FormData) {
   for (const i of pendentes) {
     await q(
       `INSERT INTO recebimentos (tipo, ref_id, mes, previsto, valor, recebido_em) VALUES ($1,$2,$3,$4,$4,$5) ON CONFLICT DO NOTHING`,
-      [i.tipo, i.refId, i.mes, i.previsto, hoje],
+      [i.recTipo, i.refId, i.mes, i.previsto, hoje],
     );
   }
   revalidatePath("/fechamento");

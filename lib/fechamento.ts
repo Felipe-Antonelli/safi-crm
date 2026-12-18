@@ -1,11 +1,12 @@
 import "server-only";
 import { q } from "./db";
 import { FORMAS_PAGAMENTO, cronogramaComissao, cronogramaConsorcio, round2 } from "./regras";
-import { somarMeses } from "./format";
+import { numero, somarMeses } from "./format";
 
 /** Uma comissão que deve cair num mês (um seguro, uma parcela de boleto ou um consórcio). */
 export type ItemFechamento = {
   tipo: "seguro" | "consorcio";
+  recTipo: "seguro" | "consorcio" | "consorcio_flex"; // chave do recebimento
   refId: number;
   mes: string;
   clienteId: number;
@@ -35,11 +36,12 @@ export async function itensPeriodo(deMes: string, ateMes: string): Promise<ItemF
         WHERE s.inicio >= $1 AND s.inicio < $2`,
       [`${somarMeses(deMes, -24)}-01`, fim],
     ),
-    q<{ id: number; cliente_id: number; cliente: string; tipo: string; parceiro: string | null; adesao: string; valor_carta: string; comissao_pct: string; status: string }>(
+    q<{ id: number; cliente_id: number; cliente: string; tipo: string; parceiro: string | null; adesao: string; valor_carta: string; comissao_pct: string; status: string; flex_pct: string; contemplado_em: string | null }>(
       `SELECT k.id, k.cliente_id, c.nome AS cliente, k.tipo, p.nome AS parceiro, k.adesao::text AS adesao,
-              k.valor_carta::text AS valor_carta, k.comissao_pct::text AS comissao_pct, k.status
+              k.valor_carta::text AS valor_carta, k.comissao_pct::text AS comissao_pct, k.status,
+              k.flex_pct::text AS flex_pct, k.contemplado_em::text AS contemplado_em
          FROM consorcios k JOIN clientes c ON c.id = k.cliente_id LEFT JOIN parceiros p ON p.id = k.parceiro_id
-        WHERE k.adesao >= $1 AND k.adesao < $2`,
+        WHERE (k.adesao >= $1 AND k.adesao < $2) OR (k.contemplado_em >= $1 AND k.contemplado_em < $2)`,
       [`${somarMeses(deMes, -12)}-01`, fim],
     ),
     q<{ tipo: string; ref_id: number; mes: string; valor: string; recebido_em: string }>(
@@ -63,7 +65,7 @@ export async function itensPeriodo(deMes: string, ateMes: string): Promise<ItemF
       const como =
         s.comissao_valor != null ? "Valor único" : crono.length > 1 ? `${rotuloForma(s.forma_pagamento)} ${i + 1}/${crono.length}` : `${rotuloForma(s.forma_pagamento)} (100%)`;
       out.push({
-        tipo: "seguro", refId: s.id, mes: c.mes, clienteId: s.cliente_id, cliente: s.cliente, produto: s.ramo, detalhe: s.descricao,
+        tipo: "seguro", recTipo: "seguro", refId: s.id, mes: c.mes, clienteId: s.cliente_id, cliente: s.cliente, produto: s.ramo, detalhe: s.descricao,
         parceiro: s.parceiro, como, previsto: c.valor, recebido,
       });
     });
@@ -71,14 +73,17 @@ export async function itensPeriodo(deMes: string, ateMes: string): Promise<ItemF
   for (const k of consorcios) {
     const crono = cronogramaConsorcio(k);
     for (const c of crono) {
-      if (c.mes < deMes || c.mes > ateMes) continue;
-      const recebido = rec.get(`consorcio:${k.id}:${c.mes}`) ?? null;
+      if (!c.mes || c.mes < deMes || c.mes > ateMes) continue;
+      const recTipo = c.contemplacao ? "consorcio_flex" : "consorcio";
+      const recebido = rec.get(`${recTipo}:${k.id}:${c.mes}`) ?? null;
       if (k.status === "cancelado" && !recebido) continue;
       if (c.valor <= 0 && !recebido) continue;
       out.push({
-        tipo: "consorcio", refId: k.id, mes: c.mes, clienteId: k.cliente_id, cliente: k.cliente, produto: `Consórcio ${k.tipo}`,
+        tipo: "consorcio", recTipo, refId: k.id, mes: c.mes, clienteId: k.cliente_id, cliente: k.cliente, produto: `Consórcio ${k.tipo}`,
         detalhe: `carta ${new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(k.valor_carta))}`,
-        parceiro: k.parceiro, como: `Parcela ${c.parcela} da cota (${String(c.pct).replace(".", ",")}%)`, previsto: c.valor, recebido,
+        parceiro: k.parceiro, como: c.contemplacao
+          ? `Contemplação · ${numero(k.flex_pct)}% flex (${String(c.pct).replace(".", ",")}%)`
+          : `Parcela ${c.parcela} da cota (${String(c.pct).replace(".", ",")}%)`, previsto: c.valor, recebido,
       });
     }
   }

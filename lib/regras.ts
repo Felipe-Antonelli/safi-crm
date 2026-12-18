@@ -62,17 +62,39 @@ export const TABELA_CONSORCIO = {
 } as const;
 export const COMISSAO_CONSORCIO_PADRAO = 3.5;
 
-export function cronogramaConsorcio(k: { adesao: string; tipo: string; valor_carta: number | string; comissao_pct: number | string }) {
+/**
+ * Parcela flex (ex.: 50%): a comissão também é dividida — (100 − flex)% entra pela tabela
+ * e o restante (flex%) só é pago quando o cliente for contemplado, no mês da contemplação.
+ * Enquanto não houver contemplação, essa parte fica "a receber na contemplação" (sem mês).
+ */
+export function cronogramaConsorcio(k: {
+  adesao: string;
+  tipo: string;
+  valor_carta: number | string;
+  comissao_pct: number | string;
+  flex_pct?: number | string | null;
+  contemplado_em?: string | null;
+}): { mes: string | null; parcela: number; pct: number; valor: number; contemplacao?: boolean }[] {
   const tabela = k.tipo === "Imóvel" ? TABELA_CONSORCIO.imovel : TABELA_CONSORCIO.movel;
   const pct = Number(k.comissao_pct) || 0;
   const carta = Number(k.valor_carta) || 0;
+  const flex = Math.min(100, Math.max(0, Number(k.flex_pct) || 0)) / 100;
   const mes0 = k.adesao.slice(0, 7);
-  const entradas = Object.entries(tabela).map(([n, p]) => ({ parcela: Number(n), pct: (p * pct) / COMISSAO_CONSORCIO_PADRAO }));
-  const out = entradas.map((e) => ({ mes: somarMeses(mes0, e.parcela - 1), parcela: e.parcela, pct: round2(e.pct), valor: round2((carta * e.pct) / 100) }));
-  // ajusta centavos na última para fechar o total exato
   const total = round2((carta * pct) / 100);
+  const antes = round2(total * (1 - flex));
+  const entradas = Object.entries(tabela).map(([n, p]) => ({ parcela: Number(n), pct: ((p * pct) / COMISSAO_CONSORCIO_PADRAO) * (1 - flex) }));
+  const out: { mes: string | null; parcela: number; pct: number; valor: number; contemplacao?: boolean }[] = entradas.map((e) => ({
+    mes: somarMeses(mes0, e.parcela - 1),
+    parcela: e.parcela,
+    pct: round2(e.pct),
+    valor: round2((carta * e.pct) / 100),
+  }));
+  // ajusta centavos na última para fechar o total exato
   const soma = out.reduce((t, x) => t + x.valor, 0);
-  if (out.length) out[out.length - 1].valor = round2(out[out.length - 1].valor + total - soma);
+  if (out.length) out[out.length - 1].valor = round2(out[out.length - 1].valor + antes - soma);
+  if (flex > 0) {
+    out.push({ mes: k.contemplado_em ? k.contemplado_em.slice(0, 7) : null, parcela: 0, pct: round2(pct * flex), valor: round2(total - antes), contemplacao: true });
+  }
   return out;
 }
 

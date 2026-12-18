@@ -47,6 +47,7 @@ export default async function NovoConsorcio({ searchParams }: { searchParams: Pr
         prazo_meses: c.prazoMeses,
         parcela: c.parcela,
         comissao_pct: adm?.comissao_padrao ?? COMISSAO_CONSORCIO_PADRAO,
+        flex_pct: c.flexPct,
         adesao: c.adesao ?? hojeISO(),
         observacoes: c.observacoes,
         arquivo_id: arq.id,

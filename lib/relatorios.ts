@@ -52,10 +52,12 @@ export async function resumoMensal(deMes: string, ateMes: string): Promise<Mes[]
     }
   }
 
-  const consorcios = await q<{ adesao: string; tipo: string; valor_carta: string; comissao_pct: string }>(
-    `SELECT adesao::text AS adesao, tipo, valor_carta::text AS valor_carta, comissao_pct::text AS comissao_pct
-       FROM consorcios WHERE adesao >= $1 AND adesao < $2 AND status <> 'cancelado'`,
-    [`${somarMeses(deMes, -12)}-01`, fimPeriodo],
+  const consorcios = await q<{ adesao: string; tipo: string; valor_carta: string; comissao_pct: string; flex_pct: string; contemplado_em: string | null }>(
+    `SELECT adesao::text AS adesao, tipo, valor_carta::text AS valor_carta, comissao_pct::text AS comissao_pct,
+            flex_pct::text AS flex_pct, contemplado_em::text AS contemplado_em
+       FROM consorcios
+      WHERE status <> 'cancelado' AND ((adesao >= $1 AND adesao < $2) OR (contemplado_em >= $3 AND contemplado_em < $2))`,
+    [`${somarMeses(deMes, -12)}-01`, fimPeriodo, inicioPeriodo],
   );
   for (const k of consorcios) {
     const m = mapa.get(k.adesao.slice(0, 7));
@@ -65,7 +67,7 @@ export async function resumoMensal(deMes: string, ateMes: string): Promise<Mes[]
       m.comissaoConsorcio += (Number(k.valor_carta) * Number(k.comissao_pct)) / 100;
     }
     for (const c of cronogramaConsorcio(k)) {
-      const mc = mapa.get(c.mes);
+      const mc = c.mes ? mapa.get(c.mes) : undefined;
       if (mc) mc.caixaConsorcio += c.valor;
     }
   }

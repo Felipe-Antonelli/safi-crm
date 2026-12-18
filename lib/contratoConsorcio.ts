@@ -8,6 +8,7 @@ export type ContratoConsorcio = {
   valorCarta: number | null;
   prazoMeses: number | null;
   parcela: number | null;
+  flexPct: number;
   grupo: string | null;
   cota: string | null;
   contrato: string | null;
@@ -92,6 +93,7 @@ export function lerContratoConsorcio(texto: string): ContratoConsorcio {
     tipo,
     valorCarta: num(um(/Valor do Cr[eé]dito:\s*R\$\s*([\d.]+,\d{2})/i)),
     prazoMeses: Number(um(/Prazo de pagamento\s*contratado:\s*(\d+)/i) ?? um(/Prazo total de dura[cç][aã]o do\s*grupo:\s*(\d+)/i)) || null,
+    flexPct: Number(flex?.replace(/\D/g, "") ?? 0) || 0,
     parcela: num(um(/Sem Seguro:\s*R\$\s*([\d.]+,\d{2})/i)) ?? num(parcelaCheia),
     grupo: um(/(?:^|\n|\s)Grupo:\s*(\S+)/),
     cota: um(/(?:^|\n|\s)Cota:\s*(\S+)/),
