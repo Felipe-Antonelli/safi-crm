@@ -209,10 +209,20 @@ function Chave({ i }: { i: ItemFechamento }) {
 function Descricao({ i }: { i: ItemFechamento }) {
   return (
     <div className="min-w-0 flex-1">
-      <Link href={`/clientes/${i.clienteId}`} className="font-semibold hover:text-safi-orangeDark">{i.cliente}</Link>
-      <p className="truncate text-sm text-safi-muted">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Link href={`/clientes/${i.clienteId}`} className="font-semibold hover:text-safi-orangeDark">{i.cliente}</Link>
+        <span
+          className={clsx(
+            "inline-flex items-center rounded-md px-2 py-0.5 text-xs font-bold uppercase tracking-wide",
+            i.parceiro ? "bg-safi-navy text-white" : "border border-dashed border-safi-line text-safi-muted",
+          )}
+        >
+          {i.parceiro ?? (i.tipo === "seguro" ? "Seguradora não informada" : "Administradora não informada")}
+        </span>
+      </div>
+      <p className="mt-0.5 truncate text-sm text-safi-muted">
         <Link href={i.tipo === "seguro" ? `/seguros/${i.refId}` : `/consorcios/${i.refId}`} className="hover:underline">
-          {[i.produto, i.parceiro, i.detalhe].filter(Boolean).join(" · ")}
+          {[i.produto, i.detalhe].filter(Boolean).join(" · ")}
         </Link>
         <span className="ml-2 chip bg-safi-gray">{i.como}</span>
       </p>
