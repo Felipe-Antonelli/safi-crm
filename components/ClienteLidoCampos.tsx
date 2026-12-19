@@ -32,13 +32,13 @@ export function ClienteLidoCampos({
   origem: string;
   className?: string;
 }) {
-  const [sel, setSel] = useState(inicial ? String(inicial) : clienteLido?.nome ? "novo" : "");
+  const [sel, setSel] = useState(inicial ? String(inicial) : clienteLido ? "novo" : "");
   return (
     <>
       <Campo rotulo="Cliente *" className={className}>
         <select name="cliente_id" required value={sel} onChange={(e) => setSel(e.target.value)} className="input">
           <option value="">Escolha o cliente...</option>
-          {clienteLido?.nome && <option value="novo">+ Cadastrar novo: {clienteLido.nome}</option>}
+          {clienteLido && <option value="novo">{clienteLido.nome ? `+ Cadastrar novo: ${clienteLido.nome}` : "+ Cadastrar novo cliente"}</option>}
           {clientes.map((c) => (
             <option key={c.id} value={c.id}>{c.nome}</option>
           ))}
@@ -47,7 +47,9 @@ export function ClienteLidoCampos({
       {clienteLido &&
         (sel === "novo" ? (
           <div className="grid gap-4 rounded-xl border border-safi-orange/40 bg-safi-orangeLight/50 p-4 sm:col-span-2 sm:grid-cols-2 lg:col-span-3 lg:grid-cols-3">
-            <p className="text-sm font-semibold sm:col-span-2 lg:col-span-3">Novo cliente (lido {origem}). Confira:</p>
+            <p className="text-sm font-semibold sm:col-span-2 lg:col-span-3">
+              {clienteLido.nome ? `Novo cliente (lido ${origem}). Confira:` : `Novo cliente: não consegui ler os dados ${origem}, preencha abaixo (abra o PDF para copiar).`}
+            </p>
             <Campo rotulo="Nome *"><input name="cliente_nome" required defaultValue={clienteLido.nome ?? ""} className="input" /></Campo>
             <Campo rotulo="CPF / CNPJ"><input name="cliente_cpf" defaultValue={clienteLido.cpfCnpj ?? ""} className="input" /></Campo>
             <Campo rotulo="Nascimento"><input name="cliente_nascimento" type="date" defaultValue={clienteLido.nascimento ?? ""} className="input" /></Campo>

@@ -107,7 +107,7 @@ export default async function NovoSeguro({
           <strong>{doc} lida:</strong> {arq.nome}.{" "}
           {achado ? <>Cliente já cadastrado: <strong>{achado.nome}</strong>.</> : a.cliente.nome ? <>Cliente novo: <strong>{a.cliente.nome}</strong>.</> : null}{" "}
           {seg && <>Seguradora: <strong>{seg.nome}</strong>. </>}
-          {faltam.length > 0 && <>Não achei no PDF: {faltam.join(", ")}. Complete à mão. </>}
+          {faltam.length > 0 && <>Não achei no PDF: {faltam.join(", ")}. Complete à mão{!a.cliente.nome && !achado ? " (o cliente novo é criado junto ao salvar)" : ""}. </>}
           {!existente && <>Confira e clique em <strong>Salvar seguro</strong>: {achado ? "o seguro é criado" : "o cliente e o seguro são criados"} e o PDF fica guardado nos documentos.{" "}</>}
           <a href={`/arquivos/${arq.id}`} target="_blank" className="font-semibold underline">Abrir PDF</a>
           {!existente && !seg?.comissao_padrao && <span className="mt-1 block">A comissão não vem no PDF: informe a % ou o valor.</span>}

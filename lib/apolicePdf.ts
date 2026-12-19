@@ -61,6 +61,14 @@ export function lerApoliceTexto(texto: string, nomeArquivo = ""): ApoliceLida {
     return i >= 0 ? (em[i + 1] ?? null) : null;
   };
 
+  // formato "Rótulo: valor" (Mapfre e outras): pega o valor até o próximo "Rótulo:" na mesma linha
+  const rot = (rotulos: string, em = t) => {
+    const m = em.match(new RegExp(`(?:^|\\n|\\s)(?:${rotulos})\\s*:[ \\t]*([^\\n]*)`, "i"));
+    if (!m) return null;
+    const v = m[1].split(/\s{3,}|\s+(?=(?:CPF|CNPJ|RG|Bairro|CEP|Cidade|UF|Estado|Telefone|Celular|Fone|E-?mail|Data|Ano|Placa|Chassi|N[uú]mero|Complemento|Sexo|Profiss\w*|Endere\w*|Cor|Combust\w*|Fabrica\w*|Renavam)\b[^:\n]{0,24}:)/i)[0];
+    return limpo(v.replace(/[;,|]+$/, ""));
+  };
+
   // ramo: o que aparece primeiro no começo do documento
   const topo = t.slice(0, 2500);
   let ramo: string | null = null;
@@ -110,6 +118,10 @@ export function lerApoliceTexto(texto: string, nomeArquivo = ""): ApoliceLida {
     const p = linhaApos(/^(N[ºo°]\.?\s*(de\s+)?Parcelas|PARCELAMENTO|Quantidade de parcelas)\b/i);
     if (p && /^\d{1,2}\b/.test(p)) parcelas = Number(p.match(/^\d{1,2}/)![0]);
   }
+  if (!parcelas) {
+    const pp = t.match(/\b(\d{1,2})\s*(?:x\s|parcelas\b|vezes\b)/i);
+    if (pp && Number(pp[1]) >= 1 && Number(pp[1]) <= 24) parcelas = Number(pp[1]);
+  }
 
   // segurado: bloco "DADOS DO SEGURADO / PROPONENTE" até o próximo "DADOS ..."
   const iS = t.search(/DADOS D[OA]\s*(\(A\)\s*)?(SEGURAD|PROPONENTE)/i);
@@ -126,9 +138,16 @@ export function lerApoliceTexto(texto: string, nomeArquivo = ""): ApoliceLida {
     nome = limpo(partes.join(" "));
     if (nome && nome.length > 3) nome = capitalizar(nome);
   }
+  if (!nome) {
+    const n = rot("Nome do\\s*\\(?a?\\)?\\s*Segurado\\(?a?\\)?|Segurado\\(?a?\\)?|Nome do Proponente|Proponente|Estipulante|Raz[aã]o Social");
+    if (n && !/\d{3}/.test(n) && n.length > 3) nome = capitalizar(n.replace(DOC, "").replace(/\s+(CPF|CNPJ).*$/i, ""));
+  }
+  const docRot = rot("CPF\\s*/\\s*CNPJ|CNPJ\\s*/\\s*CPF|CPF|CNPJ");
+  const cpfRot = docRot?.match(/[\d.\-/]{11,18}/)?.[0] ?? null;
   const fones = [...bloco.matchAll(/\(?\b(\d{2})\)?\s*(9?\d{4})[-\s]?(\d{4})\b/g)].filter((m) => !DOC.test(m[0]));
   const fone = fones.find((m) => m[2].length === 5) ?? fones[0];
-  const email = bloco.match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0]?.toLowerCase() ?? null;
+  const email = (bloco.match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0] ?? rot("E-?mail", bloco)?.match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0])?.toLowerCase() ?? null;
+  const foneRot = !fones.length ? rot("Celular|Telefone(?: Celular)?|Fone", bloco)?.match(/\(?(\d{2})\)?\s*(9?\d{4})[-\s]?(\d{4})/) : null;
   const nasc = t.match(/Data de Nascimento[\s\S]{0,160}?(\d{2}\/\d{2}\/\d{4})/i);
   const nascimento = nasc
     ? ([...t.slice(nasc.index!, nasc.index! + 200).matchAll(/\d{2}\/\d{2}\/\d{4}/g)]
@@ -143,10 +162,19 @@ export function lerApoliceTexto(texto: string, nomeArquivo = ""): ApoliceLida {
     const cep = linhaApos(/^Bairro\s+Cidade\s+UF\s+CEP/i, linhasBloco);
     endereco = e && e.length > 6 ? limpo([e, cep].filter(Boolean).join(" - ")) : null;
   }
+  if (!endereco) {
+    const e = rot("Endere[cç]o(?: do Segurado| Residencial)?|Logradouro");
+    const comp = [rot("N[uú]mero|N[ºo°]"), rot("Complemento"), rot("Bairro"), rot("CEP")].filter(Boolean);
+    endereco = e && e.length > 4 ? limpo([e, ...comp].join(" - ")) : null;
+  }
   let cidade: string | null = null;
+  const cRot = rot("Cidade|Munic[ií]pio");
+  if (cRot) cidade = capitalizar(cRot.replace(/\s*[-/]\s*[A-Z]{2}$/, "").replace(/\s+UF.*$/i, ""));
   const lc = linhaApos(/^Cidade\s+UF\b/i, linhasBloco);
   const mc = lc?.match(/^(.+?)\s+([A-Z]{2})\b/);
-  if (mc) cidade = capitalizar(mc[1]);
+  if (cidade) {
+    /* já veio do rótulo */
+  } else if (mc) cidade = capitalizar(mc[1]);
   else {
     const m = endereco?.match(/-\s*([A-ZÀ-Ú ]{3,})\s*-\s*[A-Z]{2}\s+\d{5}-?\d{3}/);
     if (m) cidade = capitalizar(m[1].trim());
@@ -156,7 +184,11 @@ export function lerApoliceTexto(texto: string, nomeArquivo = ""): ApoliceLida {
   const placa = t.match(/Placa[\s\S]{0,120}?\b([A-Z]{3}-?\d[A-Z0-9]\d{2})\b/)?.[1]?.replace("-", "") ?? null;
   let descricao: string | null = null;
   const v = linhaApos(/Marca\s*\/\s*(Tipo|Modelo)|Modelo do Ve[ií]culo|Ve[ií]culo\s*\(Marca/i);
-  if (v) {
+  const modeloRot = rot("Marca\\s*/\\s*Modelo|Modelo do Ve[ií]culo|Modelo|Ve[ií]culo");
+  if (modeloRot && !/^(ano|placa)\b/i.test(modeloRot)) {
+    const ano = rot("Ano(?: do)? Modelo|Ano Fab\\w*\\s*/\\s*Mod\\w*|Ano")?.match(/(\d{4})(?:\s*\/\s*(\d{4}))?/);
+    descricao = limpo(`${modeloRot.replace(/\s*\(FLEX\)/i, "")}${ano ? ` ${ano[2] ?? ano[1]}` : ""}`);
+  } else if (v && !/placa\s*:|ano do modelo/i.test(v)) {
     const sem = v.replace(/^\d{6}-\d\s+/, "").replace(/\s+\d{4}\s*\/\s*\d{4}\s*$/, "");
     const ano = v.match(/(\d{4})\s*\/\s*(\d{4})\s*$/)?.[2];
     descricao = limpo(`${sem.replace(/\s*\(FLEX\)|\s+\d\.\d\s.*$/i, "")}${ano ? ` ${ano}` : ""}`);
@@ -179,10 +211,10 @@ export function lerApoliceTexto(texto: string, nomeArquivo = ""): ApoliceLida {
     placa,
     cliente: {
       nome,
-      cpfCnpj: doc?.[1] ?? null,
+      cpfCnpj: doc?.[1] ?? cpfRot,
       nascimento,
       email,
-      telefone: fone ? `(${fone[1]}) ${fone[2]}-${fone[3]}` : null,
+      telefone: fone ? `(${fone[1]}) ${fone[2]}-${fone[3]}` : foneRot ? `(${foneRot[1]}) ${foneRot[2]}-${foneRot[3]}` : null,
       endereco,
       cidade,
     },
