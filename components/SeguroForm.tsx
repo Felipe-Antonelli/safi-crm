@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { FormAcao } from "./FormAcao";
 import { SubmitButton } from "./SubmitButton";
 import { Campo } from "./ui";
+import { ClienteLidoCampos, type ClienteLido } from "./ClienteLidoCampos";
 import { salvarSeguro } from "@/app/(app)/seguros/actions";
 import { FORMAS_PAGAMENTO, RAMOS, configRamo, cronogramaComissao, parceiroAtendeRamo } from "@/lib/regras";
 import { dinheiro, mesCurto } from "@/lib/format";
@@ -30,6 +31,8 @@ export type SeguroDados = {
   renovado_de?: number | null;
   cotacao_id?: number | null;
   dados?: Record<string, string> | null;
+  arquivo_id?: number | null;
+  tipo_doc?: "apolice" | "proposta";
 };
 type Opcao = { id: number; nome: string; comissao_padrao?: string | null; ramos?: string[] | string | null };
 
@@ -43,7 +46,7 @@ function maisUmAno(iso: string) {
 }
 const fmt = (v: string | number | undefined) => (v === undefined || v === "" ? "" : String(v).replace(".", ","));
 
-export function SeguroForm({ s = {}, clientes, parceiros }: { s?: SeguroDados; clientes: Opcao[]; parceiros: Opcao[] }) {
+export function SeguroForm({ s = {}, clientes, parceiros, clienteLido }: { s?: SeguroDados; clientes: Opcao[]; parceiros: Opcao[]; clienteLido?: ClienteLido }) {
   const [inicio, setInicio] = useState(s.inicio ?? "");
   const [fim, setFim] = useState(s.fim ?? "");
   const [premio, setPremio] = useState(fmt(s.premio));
@@ -79,16 +82,11 @@ export function SeguroForm({ s = {}, clientes, parceiros }: { s?: SeguroDados; c
       {s.id && <input type="hidden" name="id" value={s.id} />}
       {s.renovado_de && <input type="hidden" name="renovado_de" value={s.renovado_de} />}
       {s.cotacao_id && <input type="hidden" name="cotacao_id" value={s.cotacao_id} />}
+      {s.arquivo_id && <input type="hidden" name="arquivo_id" value={s.arquivo_id} />}
+      {s.arquivo_id && <input type="hidden" name="tipo_doc" value={s.tipo_doc ?? "apolice"} />}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Campo rotulo="Cliente *" className="sm:col-span-2 lg:col-span-2">
-          <select name="cliente_id" required defaultValue={s.cliente_id ?? ""} className="input">
-            <option value="">Escolha o cliente...</option>
-            {clientes.map((c) => (
-              <option key={c.id} value={c.id}>{c.nome}</option>
-            ))}
-          </select>
-        </Campo>
+        <ClienteLidoCampos clientes={clientes} inicial={s.cliente_id} clienteLido={clienteLido} origem={s.tipo_doc === "proposta" ? "da proposta" : "da apólice"} className="sm:col-span-2 lg:col-span-2" />
         <Campo rotulo="Ramo *">
           <select
             name="ramo"

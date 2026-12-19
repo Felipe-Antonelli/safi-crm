@@ -5,6 +5,7 @@ import { useState } from "react";
 import { FormAcao } from "./FormAcao";
 import { SubmitButton } from "./SubmitButton";
 import { Campo } from "./ui";
+import { ClienteLidoCampos, type ClienteLido } from "./ClienteLidoCampos";
 import { salvarConsorcio } from "@/app/(app)/consorcios/actions";
 import { COMISSAO_CONSORCIO_PADRAO, TIPOS_CONSORCIO, cronogramaConsorcio } from "@/lib/regras";
 import { dinheiro, hojeISO, mesCurto } from "@/lib/format";
@@ -29,15 +30,7 @@ export type ConsorcioDados = {
   cotacao_id?: number | null;
   arquivo_id?: number | null;
 };
-export type ClienteLido = {
-  nome: string | null;
-  cpfCnpj: string | null;
-  nascimento: string | null;
-  email: string | null;
-  telefone: string | null;
-  endereco: string | null;
-  cidade: string | null;
-};
+export type { ClienteLido };
 type Opcao = { id: number; nome: string; comissao_padrao?: string | null };
 const fmt = (v: string | number | null | undefined) => (v == null || v === "" ? "" : String(v).replace(".", ","));
 
@@ -52,7 +45,6 @@ export function ConsorcioForm({
   parceiros: Opcao[];
   clienteLido?: ClienteLido;
 }) {
-  const [clienteSel, setClienteSel] = useState(k.cliente_id ? String(k.cliente_id) : clienteLido?.nome ? "novo" : "");
   const [carta, setCarta] = useState(fmt(k.valor_carta));
   const [pct, setPct] = useState(k.id ? fmt(k.comissao_pct) : fmt(k.comissao_pct ?? COMISSAO_CONSORCIO_PADRAO));
   const [tipo, setTipo] = useState(k.tipo ?? "Imóvel");
@@ -80,41 +72,7 @@ export function ConsorcioForm({
       {k.cotacao_id && <input type="hidden" name="cotacao_id" value={k.cotacao_id} />}
       {k.arquivo_id && <input type="hidden" name="arquivo_id" value={k.arquivo_id} />}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Campo rotulo="Cliente *" className="sm:col-span-2">
-          <select name="cliente_id" required value={clienteSel} onChange={(e) => setClienteSel(e.target.value)} className="input">
-            <option value="">Escolha o cliente...</option>
-            {clienteLido?.nome && <option value="novo">+ Cadastrar novo: {clienteLido.nome}</option>}
-            {clientes.map((c) => (
-              <option key={c.id} value={c.id}>{c.nome}</option>
-            ))}
-          </select>
-        </Campo>
-        {clienteLido && (
-          clienteSel === "novo" ? (
-            <div className="grid gap-4 rounded-xl border border-safi-orange/40 bg-safi-orangeLight/50 p-4 sm:col-span-2 sm:grid-cols-2 lg:col-span-3 lg:grid-cols-3">
-              <p className="text-sm font-semibold sm:col-span-2 lg:col-span-3">Novo cliente (lido do contrato). Confira:</p>
-              <Campo rotulo="Nome *"><input name="cliente_nome" required defaultValue={clienteLido.nome ?? ""} className="input" /></Campo>
-              <Campo rotulo="CPF / CNPJ"><input name="cliente_cpf" defaultValue={clienteLido.cpfCnpj ?? ""} className="input" /></Campo>
-              <Campo rotulo="Nascimento"><input name="cliente_nascimento" type="date" defaultValue={clienteLido.nascimento ?? ""} className="input" /></Campo>
-              <Campo rotulo="Celular"><input name="cliente_telefone" defaultValue={clienteLido.telefone ?? ""} className="input" /></Campo>
-              <Campo rotulo="E-mail"><input name="cliente_email" defaultValue={clienteLido.email ?? ""} className="input" /></Campo>
-              <Campo rotulo="Cidade"><input name="cliente_cidade" defaultValue={clienteLido.cidade ?? ""} className="input" /></Campo>
-              <Campo rotulo="Endereço" className="sm:col-span-2 lg:col-span-3"><input name="cliente_endereco" defaultValue={clienteLido.endereco ?? ""} className="input" /></Campo>
-            </div>
-          ) : (
-            <>
-              {(["nome", "cpfCnpj", "nascimento", "email", "telefone", "endereco", "cidade"] as const).map((c) => {
-                const nome = { nome: "cliente_nome_ref", cpfCnpj: "cliente_cpf", nascimento: "cliente_nascimento", email: "cliente_email", telefone: "cliente_telefone", endereco: "cliente_endereco", cidade: "cliente_cidade" }[c];
-                return clienteLido[c] ? <input key={c} type="hidden" name={nome} value={clienteLido[c]!} /> : null;
-              })}
-              {clienteSel && (
-                <p className="text-xs text-safi-muted sm:col-span-2 lg:col-span-3">
-                  Os dados do contrato (CPF, celular, e-mail, endereço, nascimento) completam o que estiver vazio na ficha desse cliente.
-                </p>
-              )}
-            </>
-          )
-        )}
+        <ClienteLidoCampos clientes={clientes} inicial={k.cliente_id} clienteLido={clienteLido} origem="do contrato" />
         <Campo rotulo="Tipo *">
           <select name="tipo" value={tipo} onChange={(e) => setTipo(e.target.value)} className="input">
             {TIPOS_CONSORCIO.map((t) => (

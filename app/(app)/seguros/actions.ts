@@ -6,14 +6,24 @@ import { q, q1 } from "@/lib/db";
 import { exigirSessao } from "@/lib/auth";
 import { dataISO, ErroForm, inteiro, obrig, tratar, txt, valor, type EstadoAcao } from "@/lib/form";
 import { FORMAS_PAGAMENTO, configRamo } from "@/lib/regras";
+import { guardarPdf, resolverCliente } from "@/lib/vendaPdf";
+
+/** Recebe a apólice (ou proposta) em PDF, guarda e abre o cadastro do seguro já preenchido. */
+export async function importarApolice(_: EstadoAcao, fd: FormData): Promise<EstadoAcao> {
+  await exigirSessao();
+  let arquivoId = 0;
+  const r = await tratar(async () => {
+    arquivoId = await guardarPdf(fd, "a apólice");
+  });
+  if (r?.erro) return r;
+  redirect(`/seguros/novo?apolice=${arquivoId}`);
+}
 
 export async function salvarSeguro(_: EstadoAcao, fd: FormData): Promise<EstadoAcao> {
   await exigirSessao();
   let id = Number(fd.get("id")) || null;
   let clienteId = 0;
   const r = await tratar(async () => {
-    clienteId = Number(fd.get("cliente_id"));
-    if (!clienteId) throw new ErroForm("Escolha o cliente.");
     const inicio = dataISO(fd, "inicio");
     const fim = dataISO(fd, "fim");
     if (!inicio || !fim) throw new ErroForm("Informe início e fim da vigência.");
@@ -29,6 +39,7 @@ export async function salvarSeguro(_: EstadoAcao, fd: FormData): Promise<EstadoA
       if (v) dados[c.chave] = v.slice(0, 500);
     }
     const porValor = txt(fd, "comissao_modo") === "valor";
+    clienteId = await resolverCliente(fd);
     const comissaoValor = porValor ? valor(fd, "comissao_valor") : null;
     if (porValor && comissaoValor == null) throw new ErroForm("Informe o valor da comissão recebida.");
     const campos = [
@@ -66,11 +77,44 @@ export async function salvarSeguro(_: EstadoAcao, fd: FormData): Promise<EstadoA
       if (renovadoDe) await q("UPDATE seguros SET status = 'renovado' WHERE id = $1", [renovadoDe]);
       const cotacao = Number(fd.get("cotacao_id")) || null;
       if (cotacao) await q("UPDATE cotacoes SET status='fechada', atualizado_em=now() WHERE id=$1", [cotacao]);
+      // apólice/proposta lida do PDF: fica guardada nos documentos do seguro
+      const arquivoId = Number(fd.get("arquivo_id")) || null;
+      if (arquivoId) {
+        const tipoDoc = txt(fd, "tipo_doc") === "proposta" ? "proposta" : "apolice";
+        await q(
+          `INSERT INTO documentos (cliente_id, seguro_id, tipo, arquivo_id, nome)
+           SELECT $1, $2, $3, a.id, a.nome FROM arquivos a
+            WHERE a.id = $4 AND NOT EXISTS (SELECT 1 FROM documentos d WHERE d.arquivo_id = a.id)`,
+          [clienteId, id, tipoDoc, arquivoId],
+        );
+      }
     }
   });
   if (r?.erro) return r;
   revalidatePath("/", "layout");
-  redirect(`/clientes/${clienteId}`);
+  redirect(fd.get("arquivo_id") ? `/seguros/${id}` : `/clientes/${clienteId}`);
+}
+
+/** PDF lido que pertence a um seguro já cadastrado (ex.: chegou a apólice depois da proposta): só guarda nele. */
+export async function anexarAoSeguro(fd: FormData) {
+  await exigirSessao();
+  const seguroId = Number(fd.get("seguro_id"));
+  const arquivoId = Number(fd.get("arquivo_id"));
+  const tipo = txt(fd, "tipo_doc") === "proposta" ? "proposta" : "apolice";
+  const s = await q1<{ cliente_id: number }>("SELECT cliente_id FROM seguros WHERE id = $1", [seguroId]);
+  if (!s || !arquivoId) redirect("/seguros");
+  await q(
+    `INSERT INTO documentos (cliente_id, seguro_id, tipo, arquivo_id, nome)
+     SELECT $1, $2, $3, a.id, a.nome FROM arquivos a
+      WHERE a.id = $4 AND NOT EXISTS (SELECT 1 FROM documentos d WHERE d.arquivo_id = a.id)`,
+    [s.cliente_id, seguroId, tipo, arquivoId],
+  );
+  const apolice = txt(fd, "apolice");
+  if (tipo === "apolice" && apolice) await q("UPDATE seguros SET apolice = $1 WHERE id = $2 AND (apolice IS NULL OR apolice = '')", [apolice, seguroId]);
+  const parceiro = Number(fd.get("parceiro_id")) || null;
+  if (parceiro) await q("UPDATE seguros SET parceiro_id = $1 WHERE id = $2 AND parceiro_id IS NULL", [parceiro, seguroId]);
+  revalidatePath("/", "layout");
+  redirect(`/seguros/${seguroId}`);
 }
 
 export async function excluirSeguro(fd: FormData) {
