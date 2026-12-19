@@ -61,6 +61,7 @@ export default async function Seguros({ searchParams }: { searchParams: Promise<
   const totalComissao = seguros.filter((s) => s.status !== "cancelado").reduce((t, s) => t + comissaoSeguro(s), 0);
   const clientesMes = new Set(seguros.map((s) => s.cliente_id)).size;
   const renovacoes = seguros.filter((s) => s.renovado_de).length;
+  const comissaoFalta = seguros.filter((s) => s.status === "ativo").reduce((t, s) => t + comissaoSeguro(s), 0);
   const jaRenovados = seguros.filter((s) => s.status === "renovado").length;
   const comMes = visao === "mes" || visao === "renovar";
 
@@ -117,13 +118,14 @@ export default async function Seguros({ searchParams }: { searchParams: Promise<
               <Filtro key={m} href={url({ mes: m })} ativo={m === mes}>{NOMES_MES[Number(m.slice(5, 7)) - 1].slice(0, 3)}/{m.slice(2, 4)}</Filtro>
             ))}
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className={`mt-4 grid grid-cols-2 gap-3 ${visao === "renovar" ? "sm:grid-cols-3 lg:grid-cols-5" : "sm:grid-cols-4"}`}>
             {(visao === "renovar"
               ? [
                   ["Vencem no mês", numero(seguros.length)],
                   ["Já renovados", numero(jaRenovados)],
                   ["Falta renovar", numero(seguros.length - jaRenovados)],
                   ["Prêmios a renovar", dinheiro(seguros.filter((s) => s.status !== "renovado").reduce((t, s) => t + Number(s.premio), 0))],
+                  ["Comissão prevista", dinheiro(totalComissao), `se todos renovarem · ${dinheiro(comissaoFalta)} ainda a renovar`],
                 ]
               : [
                   ["Seguros feitos", numero(seguros.length)],
@@ -131,10 +133,11 @@ export default async function Seguros({ searchParams }: { searchParams: Promise<
                   ["Prêmios", dinheiro(totalPremio)],
                   ["Comissão", dinheiro(totalComissao)],
                 ]
-            ).map(([r, v]) => (
-              <div key={r} className="rounded-xl bg-safi-gray p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-safi-muted">{r}</p>
-                <p className="mt-1 text-lg font-bold text-safi-navy">{v}</p>
+            ).map(([r, v, sub]) => (
+              <div key={r} className={sub ? "col-span-2 rounded-xl bg-safi-navy p-3 text-white sm:col-span-1" : "rounded-xl bg-safi-gray p-3"}>
+                <p className={`text-xs font-semibold uppercase tracking-wide ${sub ? "text-white/70" : "text-safi-muted"}`}>{r}</p>
+                <p className={`mt-1 text-lg font-bold ${sub ? "text-safi-orange" : "text-safi-navy"}`}>{v}</p>
+                {sub && <p className="mt-0.5 text-xs text-white/70">{sub}</p>}
               </div>
             ))}
           </div>
